@@ -47,6 +47,7 @@ async function carregarRelatorio() {
     document.getElementById('rel-resumo').innerHTML = `
       <div><b>Total de achados</b>${d.total_achados}</div>
       <div><b>Órgãos cadastrados</b>${d.total_orgaos}</div>
+      <div><b>Prazos</b>Achados atrasados: ${d.atrasados}<br>Planos vencidos: ${d.planos_vencidos}<br>Taxa de resolução: ${d.taxa_resolucao === null ? '—' : `${d.taxa_resolucao}%`}</div>
       <div><b>Por severidade</b>${listaObj(d.por_severidade)}</div>
       <div><b>Por status</b>${listaObj(d.por_status)}</div>
       <div><b>Órgãos com mais achados</b>${d.top_orgaos.length ? d.top_orgaos.map((o) => `${esc(o.nome)}: ${o.total_achados}`).join('<br>') : '—'}</div>`;
@@ -57,6 +58,7 @@ async function carregarRelatorio() {
         <td>${a.id}</td><td>${esc(a.titulo)}</td><td>${esc(a.orgao_nome)}</td>
         <td><span class="badge">${esc(a.severidade)}</span></td><td>${esc(a.status)}</td>
         <td>${esc(a.recomendacao || '—')}</td><td>${esc(a.criado_por_nome)}</td><td>${esc(formatarData(a.criado_em))}</td>
+        <td>${esc(formatarDiaIso(a.prazo_limite))}</td><td>${a.dias_atraso || '—'}</td>
       </tr>`).join('');
     document.getElementById('relatorio').style.display = 'block';
   } catch (erro) {

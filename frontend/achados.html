@@ -15,7 +15,7 @@
     <nav class="menu" id="menu"></nav>
   </header>
 
-  <main class="conteudo">
+  <main class="conteudo conteudo-largo">
     <div class="cabecalho-pagina">
       <div>
         <h2>Achados</h2>
@@ -42,13 +42,18 @@
           <option value="">Todos</option><option>Em aberto</option><option>Em análise</option><option>Implementado</option><option>Rejeitado</option>
         </select>
       </div>
+      <div class="campo">
+        <label for="filtro-ordem">Ordenar</label>
+        <select id="filtro-ordem"><option value="">Mais recentes</option><option value="risco">Maior risco primeiro</option></select>
+      </div>
+      <label class="filtro-check"><input type="checkbox" id="filtro-atrasados" /> Só atrasados</label>
       <button class="btn btn-secundario" id="btn-filtrar">Filtrar</button>
       <button class="btn btn-secundario" id="btn-limpar-filtro">Limpar</button>
     </div>
 
     <div class="tabela-wrapper">
       <table>
-        <thead><tr><th>Título</th><th>Órgão</th><th>Severidade</th><th>Status</th><th>Criado por</th><th>Ações</th></tr></thead>
+        <thead><tr><th>Título</th><th>Órgão</th><th>Severidade</th><th>Status</th><th>Prazo</th><th>Risco</th><th>Planos</th><th>Ações</th></tr></thead>
         <tbody id="tbody-achados"></tbody>
       </table>
       <div class="vazio" id="carregando-achados">Carregando achados...</div>
@@ -73,6 +78,7 @@
       <form id="form-achado">
         <input type="hidden" id="achado-id" />
         <input type="hidden" id="achado-versao" />
+        <div class="situacao-achado" id="situacao-achado" style="display:none;"></div>
         <label class="campo-label" for="achado-titulo">Título</label>
         <input type="text" id="achado-titulo" maxlength="200" placeholder="Ex: Licitação sem documentação adequada" />
         <div class="campo-erro" id="erro-titulo"></div>
@@ -113,6 +119,11 @@
         <select id="achado-status">
           <option>Em aberto</option><option>Em análise</option><option>Implementado</option><option>Rejeitado</option>
         </select>
+        <div class="ajuda" id="ajuda-status"></div>
+        <div id="bloco-motivo" style="display:none;">
+          <label class="campo-label" for="achado-motivo" id="rotulo-motivo">Justificativa</label>
+          <textarea id="achado-motivo" maxlength="500" placeholder="Mínimo de 10 caracteres. Fica registrado na auditoria."></textarea>
+        </div>
         <div class="linha-rotulo">
           <label class="campo-label" for="achado-recomendacao">Recomendação</label>
           <button type="button" class="btn btn-secundario btn-pequeno" id="btn-gerar-ia">Gerar com IA</button>
@@ -164,6 +175,10 @@
             <div><label class="campo-label" for="plano-status">Status</label>
               <select id="plano-status"><option>Pendente</option><option>Em andamento</option><option>Concluído</option></select></div>
           </div>
+          <div class="linha-prazo-ia">
+            <button type="button" class="btn btn-secundario btn-pequeno" id="btn-sugerir-prazo">Sugerir prazo com IA</button>
+          </div>
+          <div class="ia-box" id="prazo-ia" style="display:none;"></div>
           <div class="modal-acoes">
             <button type="button" class="btn btn-secundario" id="btn-limpar-plano">Limpar</button>
             <button type="submit" class="btn btn-principal" id="btn-salvar-plano">Salvar plano</button>

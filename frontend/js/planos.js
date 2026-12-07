@@ -2,6 +2,8 @@
 // Carregado antes de achados.js; usa os helpers de config.js.
 let planosDoAchado = [];
 let podeEditarPlanos = false;
+let planosBloqueados = ''; // status do achado encerrado, quando for o motivo de não poder editar
+let prazoSugerido = null; // { usoId, prazo } da última sugestão da IA
 
 const CLASSE_STATUS_PLANO = { 'Pendente': 'badge-status-aberto', 'Em andamento': 'badge-status-analise', 'Concluído': 'badge-status-implementado' };
 
@@ -17,6 +19,8 @@ function limparFormPlano() {
   ['plano-id', 'plano-versao', 'plano-descricao', 'plano-responsavel', 'plano-prazo'].forEach((id) => { document.getElementById(id).value = ''; });
   document.getElementById('plano-status').value = 'Pendente';
   document.getElementById('plano-form-titulo').textContent = 'Novo plano de ação';
+  prazoSugerido = null;
+  document.getElementById('prazo-ia').style.display = 'none';
 }
 
 function cartaoPlano(p) {
@@ -26,12 +30,36 @@ function cartaoPlano(p) {
       <button type="button" class="btn btn-perigo btn-pequeno" data-plano-excluir="${p.id}">Excluir</button>
     </div>` : '';
   return `
-    <div class="cartao-plano" data-plano="${p.id}">
+    <div class="cartao-plano${p.vencido ? ' vencido' : ''}" data-plano="${p.id}">
       <p class="plano-texto">${esc(p.descricao)}</p>
       <p class="plano-meta"><span class="badge ${CLASSE_STATUS_PLANO[p.status] || 'badge-status'}">${esc(p.status)}</span>
-        Responsável: <b>${esc(p.responsavel)}</b> · Prazo: <b>${esc(formatarDiaIso(p.prazo))}</b></p>
+        Responsável: <b>${esc(p.responsavel)}</b> · Prazo: <b>${esc(formatarDiaIso(p.prazo))}</b>
+        ${p.vencido ? `<span class="badge badge-prazo-atrasado">Vencido há ${p.dias_atraso} dia(s)</span>` : ''}</p>
       ${acoes}
     </div>`;
+}
+
+// Progresso, aviso de achado encerrado e a sugestão (sem forçar) de concluir o achado
+function mostrarResumoPlanos({ progresso, sugerir_implementado: sugerir }) {
+  const alvo = document.getElementById('resumo-planos');
+  let html = '';
+  if (progresso.total) {
+    html += `<div class="progresso"><div class="progresso-trilho"><div style="width:${progresso.percentual}%"></div></div>
+      <span>${progresso.concluidos} de ${progresso.total} plano(s) concluído(s) (${progresso.percentual}%)</span></div>`;
+  }
+  if (planosBloqueados) {
+    html += `<p class="ajuda">Achado "${esc(planosBloqueados)}": reabra-o (aba Dados) para alterar os planos.</p>`;
+  }
+  if (sugerir && podeEditarPlanos) {
+    const emAnalise = statusOriginal === 'Em análise';
+    const destino = emAnalise ? 'Implementado' : 'Em análise';
+    html += `<div class="sugestao">Todos os planos foram concluídos. ${emAnalise ? 'Deseja encerrar o achado?'
+      : 'Para marcar como Implementado, o achado precisa antes passar por Em análise.'}
+      <button type="button" class="btn btn-principal btn-pequeno" id="btn-avancar-status" data-destino="${destino}">Mover para ${destino}</button></div>`;
+  }
+  alvo.innerHTML = html;
+  const botao = document.getElementById('btn-avancar-status');
+  if (botao) botao.addEventListener('click', () => { botao.disabled = true; avancarStatus(botao.dataset.destino); });
 }
 
 async function carregarPlanos() {
@@ -44,6 +72,7 @@ async function carregarPlanos() {
     const { ok, dados } = await api(`/achados/${id}/planos`);
     if (!ok) throw new Error(dados.erro);
     planosDoAchado = dados.planos;
+    mostrarResumoPlanos(dados);
     lista.innerHTML = dados.planos.length ? dados.planos.map(cartaoPlano).join('') : '<div class="vazio">Nenhum plano de ação cadastrado.</div>';
     lista.querySelectorAll('[data-plano-editar]').forEach((b) => b.addEventListener('click', () => editarPlano(b.dataset.planoEditar)));
     lista.querySelectorAll('[data-plano-excluir]').forEach((b) => b.addEventListener('click', () => excluirPlano(b)));
@@ -80,10 +109,40 @@ async function excluirPlano(botao) {
     avisoPlanos(dados.mensagem, 'sucesso');
     limparFormPlano();
     await carregarPlanos();
+    await atualizarAposPlanos();
   } catch (e) {
     avisoPlanos('Erro de conexão com o servidor.');
   }
 }
+
+// Progresso e risco mudam junto com os planos
+async function atualizarAposPlanos() {
+  await atualizarSituacao(idDoAchadoAberto());
+  carregarAchados();
+}
+
+// --- IA local: prazo sugerido (validado pelo servidor contra o SLA) ---
+document.getElementById('btn-sugerir-prazo').addEventListener('click', async () => {
+  const caixa = document.getElementById('prazo-ia');
+  const botao = document.getElementById('btn-sugerir-prazo');
+  const descricao = document.getElementById('plano-descricao').value.trim();
+  caixa.style.display = 'block';
+  if (descricao.length < 5) { caixa.textContent = 'Escreva a descrição do plano antes de pedir um prazo.'; return; }
+  botao.disabled = true;
+  caixa.textContent = '⏳ Consultando a IA local...';
+  try {
+    const { ok, dados } = await api('/ia/prazo-plano', { method: 'POST', body: JSON.stringify({ achado_id: idDoAchadoAberto(), descricao }) });
+    if (!ok) { caixa.textContent = dados.erro || 'Não foi possível sugerir o prazo.'; return; }
+    document.getElementById('plano-prazo').value = dados.prazo;
+    prazoSugerido = dados.origem === 'ia' ? { usoId: dados.uso_id, prazo: dados.prazo } : null;
+    caixa.innerHTML = `<p class="ia-aviso">⚠️ ${esc(dados.aviso)}</p>
+      <p class="ia-meta">${esc(formatarDiaIso(dados.prazo))} (${dados.dias} dia(s)) · Modelo: ${esc(dados.modelo)}</p>`;
+  } catch (e) {
+    caixa.textContent = 'Erro de conexão com o servidor. Informe o prazo manualmente.';
+  } finally {
+    botao.disabled = false;
+  }
+});
 
 // Usado pelo botão "Salvar como plano de ação" da recomendação da IA: o texto vem preenchido e editável
 function abrirPlanoComTexto(texto) {
@@ -120,9 +179,14 @@ document.getElementById('form-plano').addEventListener('submit', async (e) => {
       if (dados.versao_atual) await carregarPlanos();
       return;
     }
+    if (prazoSugerido) {
+      const resultado = prazoSugerido.prazo === corpo.prazo ? 'aceita' : 'descartada';
+      api(`/ia/uso/${prazoSugerido.usoId}/resultado`, { method: 'POST', body: JSON.stringify({ resultado }) }).catch(() => {});
+    }
     limparFormPlano();
     avisoPlanos(dados.mensagem, 'sucesso');
     await carregarPlanos();
+    await atualizarAposPlanos();
   } catch (erro) {
     avisoPlanos('Erro de conexão com o servidor.');
   } finally {

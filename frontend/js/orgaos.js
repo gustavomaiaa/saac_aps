@@ -15,6 +15,8 @@ const formOrgao = document.getElementById('form-orgao');
 const formTitulo = document.getElementById('form-titulo');
 const alertaForm = document.getElementById('alerta-form');
 
+const CLASSE_RISCO = { 'Baixo risco': 'badge-risco-baixo', 'Médio risco': 'badge-risco-medio', 'Alto risco': 'badge-risco-alto' };
+
 async function carregarOrgaos() {
   vazio.style.display = 'block';
   vazio.textContent = 'Carregando órgãos...';
@@ -24,10 +26,13 @@ async function carregarOrgaos() {
     tbody.innerHTML = '';
     vazio.textContent = 'Nenhum órgão cadastrado ainda.';
     vazio.style.display = dados.orgaos.length === 0 ? 'block' : 'none';
-    dados.orgaos.forEach((orgao) => {
+    const ranking = document.getElementById('ordem-orgaos').value === 'ranking';
+    const lista = ranking ? [...dados.orgaos].sort((a, b) => b.indice - a.indice || a.nome.localeCompare(b.nome, 'pt-BR')) : dados.orgaos;
+    lista.forEach((orgao, posicao) => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td>${esc(orgao.nome)}</td><td>${esc(orgao.tipo)}</td><td>${orgao.total_achados}</td>
+        <td>${ranking ? `${posicao + 1}º ` : ''}<a href="orgao.html?id=${orgao.id}">${esc(orgao.nome)}</a></td><td>${esc(orgao.tipo)}</td><td>${orgao.total_achados}</td>
+        <td><b>${orgao.indice}</b> <span class="badge ${CLASSE_RISCO[orgao.classificacao]}">${esc(orgao.classificacao)}</span></td>
         <td>${esc(formatarData(orgao.criado_em))}</td>
         <td class="acoes">${ehAdmin() ? `
           <button class="btn btn-secundario btn-pequeno" data-editar="${orgao.id}">Editar</button>
@@ -86,6 +91,7 @@ function abrirConfirmacaoExclusao(id, nome) {
 }
 
 document.getElementById('btn-novo-orgao').addEventListener('click', abrirFormNovo);
+document.getElementById('ordem-orgaos').addEventListener('change', carregarOrgaos);
 document.getElementById('btn-cancelar-form').addEventListener('click', () => overlayForm.classList.remove('aberto'));
 document.getElementById('btn-cancelar-excluir').addEventListener('click', () => overlayExcluir.classList.remove('aberto'));
 

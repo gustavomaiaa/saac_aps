@@ -24,9 +24,16 @@
       <button class="btn btn-principal" id="btn-novo-orgao" style="display:none;">+ Novo Órgão</button>
     </div>
 
+    <div class="filtros">
+      <div class="campo">
+        <label for="ordem-orgaos">Ordenar</label>
+        <select id="ordem-orgaos"><option value="nome">Por nome</option><option value="ranking">Ranking de conformidade</option></select>
+      </div>
+    </div>
+
     <div class="tabela-wrapper">
       <table>
-        <thead><tr><th>Nome</th><th>Tipo</th><th>Achados</th><th>Cadastrado em</th><th>Ações</th></tr></thead>
+        <thead><tr><th>Nome</th><th>Tipo</th><th>Achados</th><th>Conformidade</th><th>Cadastrado em</th><th>Ações</th></tr></thead>
         <tbody id="tbody-orgaos"></tbody>
       </table>
       <div class="vazio" id="vazio-orgaos" style="display:none;">Nenhum órgão cadastrado ainda.</div>

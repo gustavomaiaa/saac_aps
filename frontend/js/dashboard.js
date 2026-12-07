@@ -16,6 +16,26 @@ function barras(itens) {
     </div>`).join('');
 }
 
+const NOMES_MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const rotuloMes = (mes) => `${NOMES_MES[Number(mes.slice(5)) - 1]}/${mes.slice(2, 4)}`;
+
+// Barras agrupadas (abertos e resolvidos) com legenda, dica ao passar o mouse e visão em tabela
+function graficoMeses(meses) {
+  if (!meses.length) return '<div class="vazio">Sem dados para exibir.</div>';
+  const maximo = Math.max(1, ...meses.flatMap((m) => [m.abertos, m.resolvidos]));
+  const coluna = (m, serie, nome) => `<div class="grafico-coluna" title="${nome} em ${rotuloMes(m.mes)}: ${m[serie]}">
+      <span>${m[serie] || ''}</span><div class="serie-${serie}" style="height:${(m[serie] / maximo) * 85}%"></div></div>`;
+  return `
+    <div class="grafico-legenda"><span><i class="serie-abertos"></i>Abertos</span><span><i class="serie-resolvidos"></i>Resolvidos</span></div>
+    <div class="grafico-meses">${meses.map((m) => `
+      <div class="grafico-mes">
+        <div class="grafico-colunas">${coluna(m, 'abertos', 'Abertos')}${coluna(m, 'resolvidos', 'Resolvidos')}</div>
+        <div class="grafico-rotulo">${rotuloMes(m.mes)}</div>
+      </div>`).join('')}</div>
+    <details class="ia-base"><summary>Ver em tabela</summary>
+      <ul>${meses.map((m) => `<li>${rotuloMes(m.mes)}: ${m.abertos} aberto(s), ${m.resolvidos} resolvido(s)</li>`).join('')}</ul></details>`;
+}
+
 async function carregarDashboard() {
   const alerta = document.getElementById('alerta-dashboard');
   const carregando = document.getElementById('carregando-dashboard');
@@ -28,6 +48,13 @@ async function carregarDashboard() {
       <div class="card-total"><span>${dados.total_orgaos}</span><p>Órgãos</p></div>
       <div class="card-total sev-critico"><span>${dados.por_severidade['Crítico']}</span><p>Críticos</p></div>
       <div class="card-total"><span>${dados.por_status['Em aberto']}</span><p>Em aberto</p></div>`;
+    const ouTraco = (valor, sufixo = '') => (valor === null ? '—' : `${String(valor).replace('.', ',')}${sufixo}`);
+    document.getElementById('cards-prazos').innerHTML = `
+      <a class="card-total sev-critico" href="achados.html?atrasados=1"><span>${dados.atrasados}</span><p>Achados atrasados</p></a>
+      <div class="card-total"><span>${ouTraco(dados.taxa_resolucao, '%')}</span><p>Taxa de resolução</p></div>
+      <div class="card-total"><span>${ouTraco(dados.tempo_medio_resolucao_dias)}</span><p>Tempo médio de resolução (dias)</p></div>
+      <div class="card-total sev-critico"><span>${dados.planos_vencidos}</span><p>Planos vencidos</p></div>`;
+    document.getElementById('grafico-meses').innerHTML = graficoMeses(dados.por_mes);
     document.getElementById('barras-severidade').innerHTML =
       barras(Object.entries(dados.por_severidade).map(([rotulo, valor]) => ({ rotulo, valor, cor: COR_SEVERIDADE[rotulo] })));
     document.getElementById('barras-status').innerHTML =
@@ -67,7 +94,7 @@ async function carregarMetricas() {
       <div class="card-total"><span>${dados.total_usos}</span><p>Usos da IA</p></div>
       <div class="card-total"><span>${dados.total_usos ? (dados.tempo_medio_ms / 1000).toFixed(1) + 's' : '—'}</span><p>Tempo médio</p></div>
       <div class="card-total"><span>${taxa}</span><p>Taxa de aceitação (${dados.aceitas} aceitas / ${dados.descartadas} descartadas)</p></div>
-      <div class="card-total"><span>${dados.por_tipo.recomendacao} / ${dados.por_tipo.severidade} / ${dados.por_tipo.padroes}</span><p>Usos: recomendação / severidade / padrões</p></div>`;
+      <div class="card-total"><span>${dados.por_tipo.recomendacao} / ${dados.por_tipo.severidade} / ${dados.por_tipo.padroes} / ${dados.por_tipo.prazo}</span><p>Usos: recomendação / severidade / padrões / prazo</p></div>`;
   } catch (e) {
     alvo.innerHTML = '<div class="vazio">Não foi possível carregar as métricas.</div>';
   }

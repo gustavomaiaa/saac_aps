@@ -102,11 +102,11 @@ function linhaDoTempo(orgaoId, limite = 30) {
      ORDER BY au.criado_em DESC, au.id DESC LIMIT ?`
   ).all(orgaoId, orgaoId, limite);
   const status = (json) => { try { return JSON.parse(json).status || null; } catch (e) { return null; } };
-  return linhas.map(({ antes, depois, ...l }) => ({
-    ...l,
-    status_antes: l.entidade === 'achado' && status(antes) !== status(depois) ? status(antes) : null,
-    status_depois: l.entidade === 'achado' && status(antes) !== status(depois) ? status(depois) : null,
-  }));
+  return linhas.map(({ antes, depois, ...l }) => {
+    const [de, para] = [status(antes), status(depois)];
+    const mudou = l.entidade === 'achado' && de !== null && para !== null && de !== para; // criação e exclusão não são mudança de status
+    return { ...l, status_antes: mudou ? de : null, status_depois: mudou ? para : null };
+  });
 }
 
 // ---------- Dashboard ----------

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAAC - Detalhe do órgão</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <div class="icone">🔐</div>
+      <div><h1>SAAC</h1><p>Sistema de Achados de Auditoria e Conformidade</p></div>
+    </div>
+    <nav class="menu" id="menu"></nav>
+  </header>
+
+  <main class="conteudo">
+    <div class="cabecalho-pagina">
+      <div>
+        <h2 id="orgao-nome">Órgão</h2>
+        <p id="orgao-tipo"></p>
+      </div>
+      <div class="grupo-botoes">
+        <a class="btn btn-principal" href="orgaos.html">Voltar aos órgãos</a>
+      </div>
+    </div>
+
+    <div class="alerta" id="alerta-orgao"></div>
+    <div class="vazio" id="carregando-orgao">Carregando...</div>
+
+    <div id="detalhe-orgao" style="display:none;">
+      <div class="cards-totais" id="cards-orgao"></div>
+
+      <section class="painel">
+        <h3>Como o índice de conformidade é calculado</h3>
+        <p class="ajuda" id="calculo-indice"></p>
+      </section>
+
+      <section class="painel">
+        <h3>Achados abertos <small class="ajuda">(maior risco primeiro)</small></h3>
+        <div class="tabela-wrapper">
+          <table>
+            <thead><tr><th>Título</th><th>Severidade</th><th>Status</th><th>Prazo limite</th><th>Risco</th></tr></thead>
+            <tbody id="tbody-abertos"></tbody>
+          </table>
+          <div class="vazio" id="vazio-abertos" style="display:none;">Nenhum achado aberto neste órgão.</div>
+        </div>
+      </section>
+
+      <section class="painel">
+        <h3>Linha do tempo</h3>
+        <ul class="linha-tempo" id="linha-tempo"></ul>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/orgao.js"></script>
+</body>
+</html>

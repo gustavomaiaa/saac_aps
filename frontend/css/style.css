@@ -214,3 +214,51 @@ a.btn-principal:hover { background: var(--azul-escuro); }
 .grade-3 { display: grid; grid-template-columns: 2fr 1.2fr 1.2fr; gap: 10px; }
 #form-plano h4 { margin: 14px 0 0; font-size: 14px; color: var(--azul-escuro); }
 @media (max-width: 560px) { .grade-3 { grid-template-columns: 1fr; } }
+
+/* --- Regras de negócio: prazo, risco, progresso e justificativa --- */
+main.conteudo.conteudo-largo { max-width: 1280px; }
+.detalhe { display: block; font-size: 11.5px; color: #6b7280; }
+.ajuda { font-size: 12px; color: #6b7280; margin-top: 4px; }
+.filtros label.filtro-check { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--texto); padding-bottom: 8px; }
+.filtros .filtro-check input { width: auto; }
+.badge-prazo-ok { background: #dcfce7; color: #166534; }
+.badge-prazo-vence { background: #fef3c7; color: #92400e; }
+.badge-prazo-atrasado { background: #fee2e2; color: #991b1b; }
+.badge-risco { background: #ede9fe; color: #5b21b6; }
+.situacao-achado { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; background: var(--cinza-fundo); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; margin-top: 8px; }
+.situacao-achado .detalhe { display: inline; margin-left: 4px; }
+.motivo-auditoria { font-size: 12.5px; color: #4b5563; margin-top: 4px; }
+.cartao-plano.vencido { border-left-color: var(--vermelho); background: #fef2f2; }
+.progresso { font-size: 12.5px; color: #4b5563; margin: 8px 0; }
+.progresso-trilho { background: #eef0f3; border-radius: 6px; height: 10px; overflow: hidden; margin-bottom: 4px; }
+.progresso-trilho div { background: var(--verde); height: 100%; }
+.sugestao { background: #ecfdf5; border: 1px solid #86efac; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin: 8px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.linha-prazo-ia { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+/* --- Conformidade dos órgãos --- */
+.badge-risco-baixo { background: #dcfce7; color: #166534; }
+.badge-risco-medio { background: #fef3c7; color: #92400e; }
+.badge-risco-alto { background: #fee2e2; color: #991b1b; }
+a.card-total { text-decoration: none; display: block; color: inherit; }
+.linha-tempo { list-style: none; margin: 0; padding: 0; }
+.linha-tempo li { border-left: 3px solid var(--azul-claro); padding: 4px 0 8px 12px; font-size: 13px; }
+
+/* --- Gráfico: abertos x resolvidos por mês --- */
+.grafico-legenda { display: flex; gap: 16px; font-size: 12.5px; color: #4b5563; margin-bottom: 8px; }
+.grafico-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.grafico-meses { display: flex; align-items: flex-end; gap: 14px; border-bottom: 1px solid var(--cinza-borda); overflow-x: auto; }
+.grafico-mes { flex: 1; min-width: 56px; display: flex; flex-direction: column; align-items: center; }
+.grafico-colunas { display: flex; align-items: flex-end; gap: 2px; height: 150px; }
+.grafico-coluna { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; width: 22px; }
+.grafico-coluna span { font-size: 11px; color: var(--texto); }
+.grafico-coluna div { width: 100%; border-radius: 4px 4px 0 0; }
+.grafico-coluna:hover div { filter: brightness(1.12); }
+.serie-abertos { background: #2563eb; }
+.serie-resolvidos { background: #ea580c; }
+.grafico-rotulo { font-size: 11.5px; color: #6b7280; padding: 4px 0; }
+
+/* etiqueta de risco dentro de um cartão de total */
+.card-total p span.badge { font-size: 11.5px; }
+.card-total p span.badge-risco-baixo { color: #166534; }
+.card-total p span.badge-risco-medio { color: #92400e; }
+.card-total p span.badge-risco-alto { color: #991b1b; }

@@ -8,6 +8,10 @@ function podeModificar(achado) {
 }
 let cacheOrgaos = [];
 
+// Status que ainda aceitam alterações nos planos (o servidor é quem valida as regras)
+const STATUS_ABERTOS = ['Em aberto', 'Em análise'];
+let statusOriginal = 'Em aberto'; // status gravado do achado aberto no formulário
+
 const tbody = document.getElementById('tbody-achados');
 const vazio = document.getElementById('vazio-achados');
 const overlayForm = document.getElementById('overlay-form');
@@ -25,6 +29,19 @@ function classeBadgeStatus(status) {
     'Implementado': 'badge-status-implementado', 'Rejeitado': 'badge-status-rejeitado',
   }[status] || 'badge-status';
 }
+
+const CLASSE_PRAZO = { 'No prazo': 'badge-prazo-ok', 'Vence em até 7 dias': 'badge-prazo-vence', 'Atrasado': 'badge-prazo-atrasado' };
+
+// Etiqueta do prazo: encerrados não têm indicador
+function celulaPrazo(a) {
+  const data = a.prazo_limite ? `<div class="detalhe">${esc(formatarDiaIso(a.prazo_limite))}</div>` : '';
+  if (!a.situacao_prazo) return `<span class="detalhe">Encerrado</span>${data}`;
+  const atraso = a.dias_atraso ? ` há ${a.dias_atraso} dia(s)` : '';
+  return `<span class="badge ${CLASSE_PRAZO[a.situacao_prazo]}">${esc(a.situacao_prazo)}${atraso}</span>${data}`;
+}
+const etiquetaRisco = (risco) => (risco === null || risco === undefined ? '<span class="detalhe">—</span>'
+  : `<span class="badge badge-risco" title="Pontuação de risco">${String(risco).replace('.', ',')}</span>`);
+const textoProgresso = (p) => (p.total ? `${p.concluidos}/${p.total} (${p.percentual}%)` : '—');
 
 async function carregarOrgaosSelects() {
   const { ok, dados } = await api('/orgaos');
@@ -50,6 +67,8 @@ function parametrosFiltro() {
     const valor = document.getElementById(id).value.trim();
     if (valor) params.set(nome, valor);
   });
+  if (document.getElementById('filtro-ordem').value) params.set('ordem', document.getElementById('filtro-ordem').value);
+  if (document.getElementById('filtro-atrasados').checked) params.set('atrasados', '1');
   return params;
 }
 
@@ -73,10 +92,12 @@ async function carregarAchados() {
     dados.dados.forEach((achado) => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td>${esc(achado.titulo)}</td><td>${esc(achado.orgao_nome)}</td>
+        <td>${esc(achado.titulo)}<div class="detalhe">por ${esc(achado.criado_por_nome)}</div></td><td>${esc(achado.orgao_nome)}</td>
         <td><span class="badge ${classeBadgeSeveridade(achado.severidade)}">${esc(achado.severidade)}</span></td>
         <td><span class="badge ${classeBadgeStatus(achado.status)}">${esc(achado.status)}</span></td>
-        <td>${esc(achado.criado_por_nome)}</td>
+        <td>${celulaPrazo(achado)}</td>
+        <td>${etiquetaRisco(achado.risco)}</td>
+        <td>${textoProgresso(achado.progresso)}</td>
         <td class="acoes">${podeModificar(achado) ? `
           <button class="btn btn-secundario btn-pequeno" data-editar="${achado.id}">Editar</button>
           <button class="btn btn-perigo btn-pequeno" data-excluir="${achado.id}" data-titulo="${esc(achado.titulo)}">Excluir</button>` : '<span class="sem-permissao" title="Apenas o criador do achado ou um administrador pode editar ou excluir">Somente leitura</span>'}
@@ -119,6 +140,11 @@ function limparFormulario() {
   document.getElementById('achado-severidade').value = '';
   document.getElementById('achado-status').value = 'Em aberto';
   document.getElementById('achado-recomendacao').value = '';
+  statusOriginal = 'Em aberto';
+  document.getElementById('achado-motivo').value = '';
+  document.getElementById('bloco-motivo').style.display = 'none';
+  document.getElementById('situacao-achado').style.display = 'none';
+  document.getElementById('ajuda-status').textContent = 'Um achado novo começa como Em aberto ou Em análise.';
   resetarIA();
   resetarSeveridadeIA();
   esconderParecidos();
@@ -157,10 +183,68 @@ function abrirFormEdicao(id, achados) {
   document.getElementById('bloco-historico').style.display = 'block';
   document.getElementById('abas-achado').style.display = 'flex';
   carregarHistorico(achado.id);
-  podeEditarPlanos = podeModificar(achado);
-  definirSomenteLeitura(!podeEditarPlanos);
-  if (!podeEditarPlanos) formTitulo.textContent = 'Achado (somente leitura)';
+  definirSomenteLeitura(!podeModificar(achado));
+  if (!podeModificar(achado)) formTitulo.textContent = 'Achado (somente leitura)';
+  aplicarSituacao(achado);
+  atualizarSituacao(achado.id);
   overlayForm.classList.add('aberto');
+}
+
+// Atualiza o que depende do status gravado: planos editáveis, ajuda de transições e indicadores
+function aplicarSituacao(a) {
+  if (a.status !== statusOriginal) document.getElementById('achado-motivo').value = '';
+  statusOriginal = a.status;
+  podeEditarPlanos = podeModificar(a) && STATUS_ABERTOS.includes(a.status);
+  planosBloqueados = podeModificar(a) && !STATUS_ABERTOS.includes(a.status) ? a.status : '';
+  atualizarCampoMotivo();
+
+  const caixa = document.getElementById('situacao-achado');
+  caixa.style.display = a.progresso ? 'flex' : 'none';
+  if (a.progresso) {
+    caixa.innerHTML = `<span>Prazo: ${celulaPrazo(a)}</span><span>Risco: ${etiquetaRisco(a.risco)}</span>
+      <span>Planos concluídos: <b>${textoProgresso(a.progresso)}</b></span>`;
+  }
+  if (a.transicoes_permitidas) {
+    document.getElementById('ajuda-status').textContent = `De "${a.status}" é possível ir para: ${a.transicoes_permitidas.join(', ')}.`
+      + (a.motivo_status ? ` Justificativa registrada: ${a.motivo_status}` : '');
+  }
+}
+
+// O detalhe do servidor traz as transições permitidas e a justificativa atual
+async function atualizarSituacao(id) {
+  try {
+    const { ok, dados } = await api(`/achados/${id}`);
+    if (!ok || String(document.getElementById('achado-id').value) !== String(id)) return;
+    aplicarSituacao(dados.achado); // a versão não é trocada aqui: o conflito de edição precisa continuar detectável
+  } catch (e) { console.error(e); }
+}
+
+// A justificativa só aparece para rejeitar ou reabrir
+function atualizarCampoMotivo() {
+  const novo = document.getElementById('achado-status').value;
+  const rejeitando = statusOriginal === 'Em análise' && novo === 'Rejeitado';
+  const reabrindo = !STATUS_ABERTOS.includes(statusOriginal) && novo === 'Em análise';
+  const exibir = !!document.getElementById('achado-id').value && (rejeitando || reabrindo);
+  document.getElementById('bloco-motivo').style.display = exibir ? 'block' : 'none';
+  document.getElementById('rotulo-motivo').textContent = reabrindo ? 'Motivo da reabertura' : 'Justificativa da rejeição';
+}
+document.getElementById('achado-status').addEventListener('change', atualizarCampoMotivo);
+
+// Botão da sugestão "todos os planos concluídos": respeita a máquina de estados, um passo por clique
+async function avancarStatus(destino) {
+  const id = document.getElementById('achado-id').value;
+  const { ok, dados } = await api(`/achados/${id}`);
+  if (!ok) return avisoPlanos(dados.erro);
+  const { titulo, descricao, severidade, orgao_id, versao } = dados.achado;
+  const r = await api(`/achados/${id}`, { method: 'PUT', body: JSON.stringify({ titulo, descricao, severidade, orgao_id, status: destino, versao }) });
+  if (!r.ok) return avisoPlanos(r.dados.erro);
+  document.getElementById('achado-status').value = r.dados.achado.status;
+  document.getElementById('achado-versao').value = r.dados.achado.versao;
+  aplicarSituacao(r.dados.achado);
+  carregarHistorico(id);
+  carregarAchados();
+  await carregarPlanos();
+  return avisoPlanos(`Achado movido para "${destino}".`, 'sucesso');
 }
 
 // Quem não pode modificar o achado apenas consulta os dados e os planos (o servidor também bloqueia)
@@ -190,6 +274,8 @@ document.getElementById('btn-limpar-filtro').addEventListener('click', () => {
   document.getElementById('filtro-severidade').value = '';
   document.getElementById('filtro-status').value = '';
   document.getElementById('filtro-busca').value = '';
+  document.getElementById('filtro-ordem').value = '';
+  document.getElementById('filtro-atrasados').checked = false;
   paginaAtual = 1;
   carregarAchados();
 });
@@ -220,9 +306,11 @@ formAchado.addEventListener('submit', async (e) => {
     const metodo = id ? 'PUT' : 'POST';
     // Na edição envia a versão que o usuário viu: se outra pessoa salvou antes, o servidor responde 409
     const versao = document.getElementById('achado-versao').value;
+    const motivo = document.getElementById('bloco-motivo').style.display === 'block'
+      ? document.getElementById('achado-motivo').value.trim() : undefined;
     const { ok, status: httpStatus, dados } = await api(id ? `/achados/${id}` : '/achados', {
       method: metodo,
-      body: JSON.stringify({ titulo, descricao, orgao_id, severidade, status, recomendacao, ...(id && versao ? { versao: Number(versao) } : {}) }),
+      body: JSON.stringify({ titulo, descricao, orgao_id, severidade, status, recomendacao, motivo, ...(id && versao ? { versao: Number(versao) } : {}) }),
     });
     if (httpStatus === 409 && dados.versao_atual) {
       mostrarConflito(dados);
@@ -390,6 +478,7 @@ function preencherFormulario(a) {
   document.getElementById('achado-severidade').value = a.severidade;
   document.getElementById('achado-status').value = a.status;
   document.getElementById('achado-recomendacao').value = a.recomendacao || '';
+  aplicarSituacao(a);
 }
 
 function mostrarConflito(dados) {
@@ -471,6 +560,7 @@ async function carregarAuditoria(id) {
       <div class="item-auditoria">
         <b>${esc(a.usuario_nome)}</b> — ${esc((a.entidade === 'plano' ? NOMES_ACAO_PLANO : NOMES_ACAO)[a.acao] || a.acao)}
         <span class="data-auditoria">${esc(formatarDataHora(a.criado_em))}</span>
+        ${a.motivo ? `<div class="motivo-auditoria">Justificativa: ${esc(a.motivo)}</div>` : ''}
         ${a.mudancas.length ? '<ul>' + a.mudancas.map((m) => `<li>${esc(NOMES_CAMPO[m.campo] || m.campo)}: <s>${esc(m.antes ?? '—')}</s> → ${esc(m.depois ?? '—')}</li>`).join('') + '</ul>' : ''}
       </div>`).join('') : '<div class="vazio">Nenhum registro de auditoria para este achado (anterior à auditoria).</div>';
   } catch (e) {
@@ -522,6 +612,7 @@ document.getElementById('btn-desfazer').addEventListener('click', async () => {
     document.getElementById('achado-status').value = a.status;
     document.getElementById('achado-recomendacao').value = a.recomendacao || '';
     document.getElementById('achado-versao').value = a.versao ?? ''; // o desfazer também muda a versão
+    aplicarSituacao(a);
     carregarAchados();
   } catch (e) {
     erroEl.textContent = 'Erro de conexão com o servidor.';
@@ -633,7 +724,13 @@ api('/auth/verify')
   })
   .catch(() => {})
   .then(carregarOrgaosSelects)
-  .then(carregarAchados)
+  .then(() => {
+    // Links do dashboard e do órgão chegam com os filtros na URL
+    const url = new URLSearchParams(window.location.search);
+    if (url.get('atrasados') === '1') document.getElementById('filtro-atrasados').checked = true;
+    if (url.get('orgao_id')) document.getElementById('filtro-orgao').value = url.get('orgao_id');
+    return carregarAchados();
+  })
   .then(async () => {
     // Link de "achados parecidos": achados.html?achado=ID abre o achado
     const id = new URLSearchParams(window.location.search).get('achado');
