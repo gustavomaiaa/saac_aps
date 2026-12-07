@@ -80,6 +80,7 @@ async function carregarAchados() {
         <td class="acoes">${podeModificar(achado) ? `
           <button class="btn btn-secundario btn-pequeno" data-editar="${achado.id}">Editar</button>
           <button class="btn btn-perigo btn-pequeno" data-excluir="${achado.id}" data-titulo="${esc(achado.titulo)}">Excluir</button>` : '<span class="sem-permissao" title="Apenas o criador do achado ou um administrador pode editar ou excluir">Somente leitura</span>'}
+          <button class="btn btn-secundario btn-pequeno" data-planos="${achado.id}">Planos</button>
         </td>`;
       tbody.appendChild(tr);
     });
@@ -88,6 +89,9 @@ async function carregarAchados() {
     });
     document.querySelectorAll('[data-excluir]').forEach((btn) => {
       btn.addEventListener('click', () => abrirConfirmacaoExclusao(btn.dataset.excluir, btn.dataset.titulo));
+    });
+    document.querySelectorAll('[data-planos]').forEach((btn) => {
+      btn.addEventListener('click', () => { abrirFormEdicao(btn.dataset.planos, achadosDaPagina); abrirAba('planos'); });
     });
 
     paginacao.style.display = dados.total > 0 ? 'flex' : 'none';
@@ -121,6 +125,10 @@ function limparFormulario() {
   document.getElementById('bloco-historico').style.display = 'none';
   document.getElementById('erro-desfazer').textContent = '';
   document.getElementById('abas-achado').style.display = 'none';
+  definirSomenteLeitura(false);
+  podeEditarPlanos = false;
+  limparFormPlano();
+  avisoPlanos('');
   mostrarAba('dados');
   ['titulo', 'descricao', 'orgao', 'severidade'].forEach((c) => { document.getElementById(`erro-${c}`).textContent = ''; });
   alertaForm.className = 'alerta';
@@ -149,7 +157,17 @@ function abrirFormEdicao(id, achados) {
   document.getElementById('bloco-historico').style.display = 'block';
   document.getElementById('abas-achado').style.display = 'flex';
   carregarHistorico(achado.id);
+  podeEditarPlanos = podeModificar(achado);
+  definirSomenteLeitura(!podeEditarPlanos);
+  if (!podeEditarPlanos) formTitulo.textContent = 'Achado (somente leitura)';
   overlayForm.classList.add('aberto');
+}
+
+// Quem não pode modificar o achado apenas consulta os dados e os planos (o servidor também bloqueia)
+function definirSomenteLeitura(somenteLeitura) {
+  formAchado.querySelectorAll('input, select, textarea, button').forEach((el) => {
+    if (el.id !== 'btn-cancelar-form') el.disabled = somenteLeitura;
+  });
 }
 
 function abrirConfirmacaoExclusao(id, titulo) {
@@ -422,14 +440,25 @@ document.getElementById('btn-exportar').addEventListener('click', async () => {
 
 // --- Aba "Histórico de auditoria" (quem fez o quê e quando) ---
 const NOMES_ACAO = { criar: 'Criou o achado', editar: 'Editou o achado', excluir: 'Excluiu o achado', restaurar: 'Desfez a última edição' };
-const NOMES_CAMPO = { titulo: 'Título', descricao: 'Descrição', severidade: 'Severidade', status: 'Status', orgao_id: 'Órgão (id)', recomendacao: 'Recomendação' };
+const NOMES_CAMPO = {
+  titulo: 'Título', descricao: 'Descrição', severidade: 'Severidade', status: 'Status', orgao_id: 'Órgão (id)', recomendacao: 'Recomendação',
+  responsavel: 'Responsável', prazo: 'Prazo', excluido: 'Excluído',
+};
+const NOMES_ACAO_PLANO = { criar: 'Criou um plano de ação', editar: 'Editou um plano de ação', excluir: 'Excluiu um plano de ação' };
 
+const ABAS = ['dados', 'planos', 'auditoria'];
 function mostrarAba(aba) {
-  const auditoria = aba === 'auditoria';
-  formAchado.style.display = auditoria ? 'none' : 'block';
-  document.getElementById('painel-auditoria').style.display = auditoria ? 'block' : 'none';
-  document.getElementById('aba-dados').classList.toggle('ativa', !auditoria);
-  document.getElementById('aba-auditoria').classList.toggle('ativa', auditoria);
+  formAchado.style.display = aba === 'dados' ? 'block' : 'none';
+  document.getElementById('painel-planos').style.display = aba === 'planos' ? 'block' : 'none';
+  document.getElementById('painel-auditoria').style.display = aba === 'auditoria' ? 'block' : 'none';
+  ABAS.forEach((nome) => document.getElementById(`aba-${nome}`).classList.toggle('ativa', nome === aba));
+}
+
+// Mostra a aba e carrega o conteúdo dela
+function abrirAba(aba) {
+  mostrarAba(aba);
+  if (aba === 'planos') carregarPlanos();
+  if (aba === 'auditoria') carregarAuditoria(document.getElementById('achado-id').value);
 }
 
 async function carregarAuditoria(id) {
@@ -440,7 +469,7 @@ async function carregarAuditoria(id) {
     if (!ok) throw new Error(dados.erro);
     alvo.innerHTML = dados.auditoria.length ? dados.auditoria.map((a) => `
       <div class="item-auditoria">
-        <b>${esc(a.usuario_nome)}</b> — ${esc(NOMES_ACAO[a.acao] || a.acao)}
+        <b>${esc(a.usuario_nome)}</b> — ${esc((a.entidade === 'plano' ? NOMES_ACAO_PLANO : NOMES_ACAO)[a.acao] || a.acao)}
         <span class="data-auditoria">${esc(formatarDataHora(a.criado_em))}</span>
         ${a.mudancas.length ? '<ul>' + a.mudancas.map((m) => `<li>${esc(NOMES_CAMPO[m.campo] || m.campo)}: <s>${esc(m.antes ?? '—')}</s> → ${esc(m.depois ?? '—')}</li>`).join('') + '</ul>' : ''}
       </div>`).join('') : '<div class="vazio">Nenhum registro de auditoria para este achado (anterior à auditoria).</div>';
@@ -449,12 +478,15 @@ async function carregarAuditoria(id) {
   }
 }
 
-document.getElementById('aba-dados').addEventListener('click', () => mostrarAba('dados'));
-document.getElementById('aba-auditoria').addEventListener('click', () => {
-  mostrarAba('auditoria');
-  carregarAuditoria(document.getElementById('achado-id').value);
+ABAS.forEach((nome) => document.getElementById(`aba-${nome}`).addEventListener('click', () => abrirAba(nome)));
+['btn-fechar-auditoria', 'btn-fechar-planos'].forEach((id) => {
+  document.getElementById(id).addEventListener('click', () => overlayForm.classList.remove('aberto'));
 });
-document.getElementById('btn-fechar-auditoria').addEventListener('click', () => overlayForm.classList.remove('aberto'));
+document.getElementById('btn-ia-plano').addEventListener('click', () => {
+  const texto = document.getElementById('achado-recomendacao').value.trim();
+  abrirAba('planos');
+  abrirPlanoComTexto(texto);
+});
 
 // --- Histórico de edições e desfazer (Memento) ---
 async function carregarHistorico(id) {
@@ -506,6 +538,7 @@ function resetarIA() {
   usoIaAtual = null;
   ['ia-box', 'ia-carregando', 'ia-erro', 'ia-resultado', 'ia-decisao'].forEach((id) => { document.getElementById(id).style.display = 'none'; });
   document.getElementById('ia-acoes').style.display = 'flex';
+  document.getElementById('btn-ia-plano').style.display = 'none';
   document.getElementById('btn-gerar-ia').disabled = false;
 }
 
@@ -577,8 +610,11 @@ function decidirIA(resultado) {
   if (resultado === 'descartada') {
     document.getElementById('achado-recomendacao').value = textoAntesDaIA;
     decisao.textContent = 'Sugestão descartada.';
-  } else {
+  } else if (document.getElementById('achado-id').value) {
     decisao.textContent = 'Sugestão aceita. Revise o texto e salve o achado.';
+    document.getElementById('btn-ia-plano').style.display = 'inline-block';
+  } else {
+    decisao.textContent = 'Sugestão aceita. Salve o achado para depois transformar a recomendação em plano de ação.';
   }
   usoIaAtual = null;
 }

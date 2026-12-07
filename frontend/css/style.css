@@ -205,3 +205,12 @@ a.btn-principal:hover { background: var(--azul-escuro); }
 .texto-ia.sem-interpretacao { color: #92400e; font-weight: 600; }
 .ia-acoes .btn-principal, .ia-acoes .btn-secundario { width: auto; margin-top: 0; padding: 5px 12px; font-size: 12px; }
 .modal-acoes button { margin-top: 0 !important; align-self: center; }
+
+/* --- Planos de ação --- */
+.cartao-plano { border: 1px solid #e5e7eb; border-left: 4px solid var(--azul-claro); border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 13px; }
+.plano-texto { margin: 0 0 6px; white-space: pre-wrap; }
+.plano-meta { margin: 0; color: #4b5563; font-size: 12.5px; }
+.acoes-plano { display: flex; gap: 6px; margin-top: 8px; }
+.grade-3 { display: grid; grid-template-columns: 2fr 1.2fr 1.2fr; gap: 10px; }
+#form-plano h4 { margin: 14px 0 0; font-size: 14px; color: var(--azul-escuro); }
+@media (max-width: 560px) { .grade-3 { grid-template-columns: 1fr; } }

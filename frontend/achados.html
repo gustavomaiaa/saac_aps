@@ -67,6 +67,7 @@
       <h3 id="form-titulo">Novo Achado</h3>
       <div class="abas" id="abas-achado" style="display:none;">
         <button type="button" class="aba ativa" id="aba-dados">Dados</button>
+        <button type="button" class="aba" id="aba-planos">Planos de ação</button>
         <button type="button" class="aba" id="aba-auditoria">Histórico de auditoria</button>
       </div>
       <form id="form-achado">
@@ -129,6 +130,7 @@
               <button type="button" class="btn btn-secundario btn-pequeno" id="btn-ia-descartar">Descartar</button>
             </div>
             <p class="ia-decisao" id="ia-decisao" style="display:none;"></p>
+            <button type="button" class="btn btn-secundario btn-pequeno" id="btn-ia-plano" style="display:none;">Salvar como plano de ação</button>
           </div>
         </div>
         <div class="bloco-historico" id="bloco-historico" style="display:none;">
@@ -145,6 +147,30 @@
           <button type="submit" class="btn btn-principal" id="btn-salvar-achado">Salvar</button>
         </div>
       </form>
+      <div id="painel-planos" style="display:none;">
+        <p class="ia-meta">Ações para tratar este achado: o que fazer, quem responde e até quando.</p>
+        <div id="resumo-planos"></div>
+        <div id="lista-planos"></div>
+        <div class="alerta" id="alerta-planos"></div>
+        <form id="form-plano" novalidate>
+          <h4 id="plano-form-titulo">Novo plano de ação</h4>
+          <input type="hidden" id="plano-id" />
+          <input type="hidden" id="plano-versao" />
+          <label class="campo-label" for="plano-descricao">Descrição</label>
+          <textarea id="plano-descricao" maxlength="2000" placeholder="O que será feito..."></textarea>
+          <div class="grade-3">
+            <div><label class="campo-label" for="plano-responsavel">Responsável</label><input type="text" id="plano-responsavel" maxlength="120" /></div>
+            <div><label class="campo-label" for="plano-prazo">Prazo</label><input type="date" id="plano-prazo" /></div>
+            <div><label class="campo-label" for="plano-status">Status</label>
+              <select id="plano-status"><option>Pendente</option><option>Em andamento</option><option>Concluído</option></select></div>
+          </div>
+          <div class="modal-acoes">
+            <button type="button" class="btn btn-secundario" id="btn-limpar-plano">Limpar</button>
+            <button type="submit" class="btn btn-principal" id="btn-salvar-plano">Salvar plano</button>
+          </div>
+        </form>
+        <div class="modal-acoes"><button type="button" class="btn btn-secundario" id="btn-fechar-planos">Fechar</button></div>
+      </div>
       <div id="painel-auditoria" style="display:none;">
         <p class="ia-meta">Quem fez o quê e quando neste achado (criação, edições, restaurações e exclusão).</p>
         <div id="lista-auditoria"></div>
@@ -167,6 +193,7 @@
   </div>
 
   <script src="js/config.js"></script>
+  <script src="js/planos.js"></script>
   <script src="js/achados.js"></script>
 </body>
 </html>

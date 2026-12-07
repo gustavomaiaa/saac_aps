@@ -86,6 +86,11 @@ function formatarDataHora(valor) {
   return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
 
+// Datas de calendário (prazos) vêm como 'AAAA-MM-DD' e não têm fuso: só se inverte a ordem
+function formatarDiaIso(valor) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(valor || '') ? valor.split('-').reverse().join('/') : '';
+}
+
 // 'dd/mm/aaaa' em America/Fortaleza
 function formatarData(valor) {
   const d = dataDeUtc(valor);
