@@ -47,6 +47,8 @@ erDiagram
         TEXT excluido_em
         INTEGER versao
         TEXT recomendacao
+        TEXT prazo_limite
+        TEXT resolvido_em
     }
     planos_acao {
         INTEGER id PK
@@ -93,6 +95,7 @@ erDiagram
         TEXT antes
         TEXT depois
         TEXT criado_em
+        TEXT motivo
     }
 ```
 
@@ -148,6 +151,8 @@ Datas e horas são texto em UTC (`AAAA-MM-DD HH:MM:SS`); datas de calendário (p
 | excluido_em | TEXT | NULL | Exclusão lógica |
 | versao | INTEGER | NOT NULL, padrão 1 | Controle de edição concorrente (409) |
 | recomendacao | TEXT | NULL | Recomendação do auditor (a IA só sugere) |
+| prazo_limite | TEXT | NULL | Data limite do SLA (AAAA-MM-DD), calculada pela severidade a partir da abertura |
+| resolvido_em | TEXT | NULL | Quando passou a Implementado (apagado se for reaberto) |
 
 ### planos_acao
 
@@ -190,7 +195,7 @@ Datas e horas são texto em UTC (`AAAA-MM-DD HH:MM:SS`); datas de calendário (p
 |-------|------|-----------|-----------|
 | id | INTEGER | PK, autoincremento | Identificador |
 | usuario_id | INTEGER | NOT NULL, FK → usuarios.id | Quem pediu |
-| tipo | TEXT | NOT NULL, CHECK | recomendacao, padroes ou severidade |
+| tipo | TEXT | NOT NULL, CHECK | recomendacao, padroes, severidade ou prazo |
 | achado_id | INTEGER | NULL, FK → achados.id | Achado relacionado, quando houver |
 | modelo | TEXT | NOT NULL | Modelo usado |
 | tempo_ms | INTEGER | NOT NULL | Tempo de resposta |
@@ -208,6 +213,7 @@ Datas e horas são texto em UTC (`AAAA-MM-DD HH:MM:SS`); datas de calendário (p
 | entidade_id | INTEGER | NOT NULL | Id na entidade (sem FK: a trilha sobrevive à exclusão) |
 | antes | TEXT | NULL | Estado anterior em JSON |
 | depois | TEXT | NULL | Estado novo em JSON |
+| motivo | TEXT | NULL | Justificativa informada na mudança de status |
 | criado_em | TEXT | NOT NULL, padrão agora | Quando |
 
 ## Regras de integridade
@@ -222,3 +228,10 @@ Datas e horas são texto em UTC (`AAAA-MM-DD HH:MM:SS`); datas de calendário (p
    fisicamente; órgão com achado ativo **não pode ser excluído** (409).
 4. **Concorrência:** `versao` em `achados` e `planos_acao` impede sobrescrever a edição de outra pessoa (409).
 5. **Índices:** `auditoria (entidade, entidade_id)` e `planos_acao (achado_id, excluido)`.
+
+## Índices e migrações
+
+- Índices: `idx_achados_orgao_status`, `idx_achados_status_prazo`, `idx_achados_severidade`, `idx_planos_achado`,
+  `idx_planos_status_prazo` e `idx_auditoria_entidade`.
+- Um `saac.db` antigo é atualizado ao iniciar o servidor: as colunas novas são acrescentadas, `prazo_limite` é preenchido
+  pela data de abertura e severidade, e `resolvido_em` dos achados já implementados recebe a data da última alteração.

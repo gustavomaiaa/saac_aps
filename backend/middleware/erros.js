@@ -9,11 +9,22 @@ class ErroValidacao extends Error {
   }
 }
 
-// Usado nos `catch` das rotas: 400 para erro de validação; qualquer outra coisa é erro interno
-// (registrado só no log do servidor) e o cliente recebe uma mensagem genérica.
+// Violação de regra de negócio (transição inválida, achado encerrado etc.): HTTP 409 com a mensagem
+class ErroRegra extends Error {
+  constructor(mensagem) {
+    super(mensagem);
+    this.name = 'ErroRegra';
+    this.status = 409;
+  }
+}
+
+const erroDoCliente = (erro) => erro instanceof ErroValidacao || erro instanceof ErroRegra;
+
+// Usado nos `catch` das rotas: 400 para erro de validação, 409 para regra de negócio; qualquer outra coisa
+// é erro interno (registrado só no log do servidor) e o cliente recebe uma mensagem genérica.
 function tratarErro(res, erro, contexto, mensagemInterna) {
-  if (erro instanceof ErroValidacao) {
-    return res.status(400).json({ sucesso: false, erro: erro.message });
+  if (erroDoCliente(erro)) {
+    return res.status(erro.status).json({ sucesso: false, erro: erro.message });
   }
   console.error(`${contexto}:`, erro);
   return res.status(500).json({ sucesso: false, erro: mensagemInterna });
@@ -30,8 +41,8 @@ function rotaNaoEncontrada(req, res) {
 // Tratador global (último middleware). Nunca devolve stack trace nem caminhos de arquivo.
 // eslint-disable-next-line no-unused-vars
 function tratadorGlobal(erro, req, res, next) {
-  if (erro instanceof ErroValidacao) {
-    return res.status(400).json({ sucesso: false, erro: erro.message });
+  if (erroDoCliente(erro)) {
+    return res.status(erro.status).json({ sucesso: false, erro: erro.message });
   }
   if (erro && erro.type === 'entity.parse.failed') {
     return res.status(400).json({ sucesso: false, erro: 'JSON inválido no corpo da requisição.' });
@@ -46,4 +57,4 @@ function tratadorGlobal(erro, req, res, next) {
   return res.status(500).json({ sucesso: false, erro: 'Erro interno do servidor.' });
 }
 
-module.exports = { ErroValidacao, tratarErro, asyncHandler, rotaNaoEncontrada, tratadorGlobal };
+module.exports = { ErroValidacao, ErroRegra, tratarErro, asyncHandler, rotaNaoEncontrada, tratadorGlobal };

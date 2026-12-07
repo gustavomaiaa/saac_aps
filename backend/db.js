@@ -92,7 +92,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS ia_uso (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     usuario_id INTEGER NOT NULL,
-    tipo TEXT NOT NULL CHECK (tipo IN ('recomendacao', 'padroes', 'severidade')),
+    tipo TEXT NOT NULL CHECK (tipo IN ('recomendacao', 'padroes', 'severidade', 'prazo')),
     achado_id INTEGER,
     modelo TEXT NOT NULL,
     tempo_ms INTEGER NOT NULL,
@@ -120,14 +120,14 @@ db.exec(`
 
 // Migracao: bancos criados antes do recurso "severidade sugerida" tem um CHECK que nao aceita o
 // novo tipo. SQLite nao altera CHECK, entao a tabela e recriada (dados preservados, idempotente).
-if (!db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'ia_uso'").get().sql.includes("'severidade'")) {
+if (!db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'ia_uso'").get().sql.includes("'prazo'")) {
   db.exec('BEGIN');
   try {
     db.exec(`
       CREATE TABLE ia_uso_nova (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         usuario_id INTEGER NOT NULL,
-        tipo TEXT NOT NULL CHECK (tipo IN ('recomendacao', 'padroes', 'severidade')),
+        tipo TEXT NOT NULL CHECK (tipo IN ('recomendacao', 'padroes', 'severidade', 'prazo')),
         achado_id INTEGER,
         modelo TEXT NOT NULL,
         tempo_ms INTEGER NOT NULL,
@@ -192,6 +192,25 @@ db.exec(`
   );
 `);
 db.exec('CREATE INDEX IF NOT EXISTS idx_planos_achado ON planos_acao (achado_id, excluido);');
+
+// --- Regras de negócio: SLA, data de resolução e motivo das mudanças de status ---
+adicionarColunaSeNaoExistir('achados', 'prazo_limite', 'TEXT');
+adicionarColunaSeNaoExistir('achados', 'resolvido_em', 'TEXT');
+adicionarColunaSeNaoExistir('auditoria', 'motivo', 'TEXT');
+// Bancos existentes: preenche o prazo limite (dia da abertura em Fortaleza + SLA) e a data de resolução
+const { CONFIG } = require('./services/regras');
+Object.entries(CONFIG.slaDias).forEach(([severidade, dias]) => {
+  db.prepare("UPDATE achados SET prazo_limite = date(criado_em, '-3 hours', ?) WHERE prazo_limite IS NULL AND severidade = ?")
+    .run(`+${dias} days`, severidade);
+});
+db.exec("UPDATE achados SET resolvido_em = COALESCE(atualizado_em, criado_em) WHERE resolvido_em IS NULL AND status = 'Implementado';");
+// Índices dos campos filtrados e ordenados
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_achados_orgao_status ON achados (orgao_id, status);
+  CREATE INDEX IF NOT EXISTS idx_achados_status_prazo ON achados (status, prazo_limite);
+  CREATE INDEX IF NOT EXISTS idx_achados_severidade ON achados (severidade);
+  CREATE INDEX IF NOT EXISTS idx_planos_status_prazo ON planos_acao (status, prazo);
+`);
 
 // --- Integridade dos enums das tabelas antigas ---
 // O SQLite não permite acrescentar CHECK a uma tabela existente; gatilhos fazem o mesmo papel sem recriá-la
