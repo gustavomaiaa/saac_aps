@@ -26,7 +26,8 @@ test('dashboard conta por severidade, status e top órgãos', async () => {
   const a = await h.novoOrgao(token, 'Órgão A');
   const b = await h.novoOrgao(token, 'Órgão B');
   await h.novoAchado(token, a.id, { severidade: 'Crítico' });
-  await h.novoAchado(token, a.id, { severidade: 'Alto', status: 'Implementado' });
+  const resolvido = await h.novoAchado(token, a.id, { severidade: 'Alto', status: 'Em análise' });
+  await h.mudarStatus(token, resolvido.id, 'Implementado');
   await h.novoAchado(token, b.id, { severidade: 'Alto' });
   const r = await h.req('GET', '/dashboard', { token });
   assert.strictEqual(r.corpo.total_achados, 3);

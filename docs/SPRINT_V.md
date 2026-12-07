@@ -47,9 +47,18 @@ conformidades com rastreabilidade**.
 - **F2.CA5** — Excluir é lógico: o achado some das listas, mas o registro é preservado.
 - **F2.CA6** — Só o autor do achado ou um administrador edita e exclui (403 para os demais).
 - **F2.CA7** — Criar, editar e excluir ficam na auditoria, e a última edição pode ser desfeita.
+- **F2.CA8** — Só são aceitas as transições Em aberto → Em análise; Em análise → Implementado, Rejeitado ou Em aberto; Implementado ou Rejeitado → Em análise. As demais recebem 409 informando o que é permitido.
+- **F2.CA9** — Um achado novo só começa como "Em aberto" ou "Em análise".
+- **F2.CA10** — Rejeitar e reabrir exigem motivo de 10 a 500 caracteres, registrado na auditoria.
+- **F2.CA11** — "Implementado" é bloqueado (409) enquanto houver plano não concluído; sem planos é permitido.
+- **F2.CA12** — O desfazer (Memento) continua funcionando, restaura a data de resolução e não recria um "Implementado" com planos pendentes.
+- **F2.CA13** — O prazo limite é calculado pela severidade (Crítico 15, Alto 30, Médio 60, Baixo 90 dias) a partir da abertura.
+- **F2.CA14** — A lista e o detalhe mostram "No prazo", "Vence em até 7 dias" ou "Atrasado", há filtro de atrasados e o relatório informa os dias de atraso.
+- **F2.CA15** — A pontuação de risco dos achados abertos permite ordenar do maior para o menor risco.
 
-**Regras de negócio:** severidades Crítico, Alto, Médio e Baixo; status Em aberto, Em análise, Implementado e Rejeitado;
-histórico de versões pelo padrão Memento; a IA local apenas sugere.
+**Regras de negócio:** severidades Crítico, Alto, Médio e Baixo; status Em aberto, Em análise, Implementado e Rejeitado com
+máquina de estados; SLA por severidade; pontuação de risco; histórico de versões pelo padrão Memento; a IA local apenas
+sugere. Fórmulas no [README](../README.md#11-regras-de-negócio).
 
 **Endpoints:** `POST/GET /api/achados` · `GET/PUT/DELETE /api/achados/:id` · `GET /api/achados/:id/auditoria` ·
 `GET /api/achados/:id/historico` · `POST /api/achados/:id/desfazer` · `GET /api/achados/exportar.csv`

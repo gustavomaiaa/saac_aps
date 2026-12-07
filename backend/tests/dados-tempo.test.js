@@ -131,7 +131,7 @@ test('CSV: a coluna "Criado em" sai em America/Fortaleza (a API continua em UTC)
   h.db.prepare("UPDATE achados SET criado_em = '2026-11-10 02:30:00' WHERE id = ?").run(a.id);
   const csv = await h.req('GET', '/achados/exportar.csv?q=fuso%20horario', { token });
   const linha = csv.texto.split('\r\n').find((l) => l.includes('Achado do fuso horario'));
-  assert.ok(linha.endsWith(';2026-11-09 23:30:00'), linha);
+  assert.ok(linha.includes(';2026-11-09 23:30:00;'), linha);
   assert.strictEqual((await h.req('GET', `/achados/${a.id}`, { token })).corpo.achado.criado_em, '2026-11-10 02:30:00');
 });
 

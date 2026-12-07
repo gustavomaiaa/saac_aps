@@ -64,4 +64,11 @@ async function novoAchado(token, orgaoId, extra = {}) {
 
 const urlBase = () => base;
 
-module.exports = { urlBase, iniciar, encerrar, req, novoUsuario, novoOrgao, novoAchado, db };
+// Muda só o status de um achado pela API (devolve a resposta, para também testar bloqueios)
+async function mudarStatus(token, id, status, extra = {}) {
+  const { achado } = (await req('GET', `/achados/${id}`, { token })).corpo;
+  const { titulo, descricao, severidade, orgao_id } = achado;
+  return req('PUT', `/achados/${id}`, { token, body: { titulo, descricao, severidade, orgao_id, status, ...extra } });
+}
+
+module.exports = { urlBase, iniciar, encerrar, req, novoUsuario, novoOrgao, novoAchado, mudarStatus, db };

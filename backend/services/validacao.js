@@ -111,6 +111,8 @@ function filtrosAchados(query) {
     const q = textoQuery(query.q, 'q', LIMITES.busca.max);
     if (q) f.q = q;
   }
+  if (query.atrasados !== undefined) f.atrasados = opcao(query.atrasados, ['0', '1'], 'Filtro "atrasados" inválido') === '1';
+  if (query.ordem !== undefined) f.ordem = opcao(query.ordem, ['recentes', 'risco'], 'Ordenação inválida');
   return f;
 }
 

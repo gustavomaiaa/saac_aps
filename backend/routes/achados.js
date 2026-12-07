@@ -3,11 +3,14 @@
 const express = require('express');
 const db = require('../db');
 const autenticarToken = require('../middleware/auth');
-const { tratarErro } = require('../middleware/erros');
+const { tratarErro, ErroRegra } = require('../middleware/erros');
 const { Achado, persistencia } = require('../memento/achado');
 const auditoria = require('../services/auditoria');
 const semelhantes = require('../services/semelhantes');
 const v = require('../services/validacao');
+const regras = require('../services/regras');
+const relogio = require('../services/relogio');
+const consultas = require('../services/consultas');
 const { paraFortaleza } = require('../services/tempo');
 
 const router = express.Router();
@@ -24,12 +27,38 @@ function negarPermissao(res, acao) {
   });
 }
 
-// Grava no banco o estado (campos editaveis) de um achado
-function gravarEstado(id, estado) {
+// Grava no banco o estado (campos editáveis) de um achado. O prazo limite acompanha a severidade (contado da
+// abertura) e `resolvidoEm` só existe enquanto o achado está Implementado.
+function gravarEstado(existente, estado, resolvidoEm) {
+  const prazo = estado.severidade === existente.severidade && existente.prazo_limite
+    ? existente.prazo_limite
+    : regras.prazoLimite(estado.severidade, existente.criado_em);
   db.prepare(
     `UPDATE achados SET titulo = ?, descricao = ?, severidade = ?, status = ?, orgao_id = ?, recomendacao = ?,
-       atualizado_em = datetime('now'), versao = versao + 1 WHERE id = ?`
-  ).run(estado.titulo, estado.descricao, estado.severidade, estado.status, estado.orgao_id, estado.recomendacao, id);
+       prazo_limite = ?, resolvido_em = ?, atualizado_em = datetime('now'), versao = versao + 1 WHERE id = ?`
+  ).run(estado.titulo, estado.descricao, estado.severidade, estado.status, estado.orgao_id, estado.recomendacao,
+    prazo, estado.status === 'Implementado' ? resolvidoEm : null, existente.id);
+}
+
+// Registro de auditoria que levou o achado ao status informado (para o motivo e a data da mudança)
+function mudancaPara(achadoId, status) {
+  return db.prepare(
+    `SELECT motivo, criado_em FROM auditoria
+     WHERE entidade = 'achado' AND entidade_id = ? AND acao = 'editar'
+       AND json_extract(depois, '$.status') = ? AND json_extract(antes, '$.status') <> ?
+     ORDER BY id DESC LIMIT 1`
+  ).get(achadoId, status, status);
+}
+
+// Achado completo para o detalhe: indicadores + transições possíveis + motivo da situação atual
+function detalhar(id) {
+  const achado = consultas.buscarAchado(id);
+  if (!achado) return null;
+  return {
+    ...achado,
+    transicoes_permitidas: regras.TRANSICOES[achado.status],
+    motivo_status: mudancaPara(id, achado.status)?.motivo ?? null,
+  };
 }
 
 router.post('/', (req, res) => {
@@ -41,12 +70,19 @@ router.post('/', (req, res) => {
     const orgao = db.prepare('SELECT id FROM orgaos WHERE id = ? AND excluido_em IS NULL').get(dados.orgao_id);
     if (!orgao) return res.status(400).json({ sucesso: false, erro: 'Órgão informado não existe.' });
 
-    const resultado = db.prepare(
-      `INSERT INTO achados (titulo, descricao, severidade, status, orgao_id, criado_por_id, recomendacao)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(dados.titulo, dados.descricao, dados.severidade, dados.status, dados.orgao_id, req.usuario.id, dados.recomendacao ?? null);
+    // Um achado nasce aberto: encerrar (Implementado/Rejeitado) só pela máquina de estados
+    if (!regras.estaAberto(dados.status)) {
+      throw new ErroRegra(`Um achado novo só pode começar como ${regras.STATUS_ABERTOS.join(' ou ')}.`);
+    }
 
-    const achado = db.prepare('SELECT * FROM vw_achados_detalhados WHERE id = ?').get(resultado.lastInsertRowid);
+    const criadoEm = relogio.agoraSql();
+    const resultado = db.prepare(
+      `INSERT INTO achados (titulo, descricao, severidade, status, orgao_id, criado_por_id, recomendacao, criado_em, prazo_limite)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(dados.titulo, dados.descricao, dados.severidade, dados.status, dados.orgao_id, req.usuario.id, dados.recomendacao ?? null,
+      criadoEm, regras.prazoLimite(dados.severidade, criadoEm));
+
+    const achado = detalhar(Number(resultado.lastInsertRowid));
     auditoria.registrar({ usuarioId: req.usuario.id, acao: 'criar', entidadeId: achado.id, depois: auditoria.estadoAchado(achado) });
     semelhantes.atualizarEmbeddingEmSegundoPlano(achado.id); // não bloqueia nem falha se a IA estiver fora
 
@@ -70,21 +106,23 @@ function montarFiltros(query) {
     condicoes.push("(titulo LIKE ? ESCAPE '\\' OR descricao LIKE ? ESCAPE '\\')");
     parametros.push(termo, termo);
   }
-  return { whereSql: condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '', parametros };
+  if (f.atrasados) {
+    const filtro = consultas.filtroAtrasados();
+    condicoes.push(filtro.sql);
+    parametros.push(filtro.parametro);
+  }
+  return { whereSql: condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '', parametros, ordem: f.ordem };
 }
 
 router.get('/', (req, res) => {
   try {
-    const { whereSql, parametros } = montarFiltros(req.query);
+    const { whereSql, parametros, ordem } = montarFiltros(req.query);
     const { pagina: paginaPedida, limite } = v.paginacao(req.query);
     const { total } = db.prepare(`SELECT COUNT(*) AS total FROM vw_achados_detalhados ${whereSql}`).get(...parametros);
     const paginas = Math.max(1, Math.ceil(total / limite));
     const pagina = Math.min(paginas, paginaPedida);
 
-    const dados = db.prepare(
-      `SELECT * FROM vw_achados_detalhados ${whereSql}
-       ORDER BY criado_em DESC, id DESC LIMIT ? OFFSET ?`
-    ).all(...parametros, limite, (pagina - 1) * limite);
+    const dados = consultas.listarAchados(whereSql, parametros, { ordem, limite, offset: (pagina - 1) * limite });
 
     return res.status(200).json({ sucesso: true, dados, total, pagina, paginas });
   } catch (erro) {
@@ -103,14 +141,13 @@ function celulaCsv(valor) {
 // IMPORTANTE: declarada antes de '/:id' para não ser confundida com um id.
 router.get('/exportar.csv', (req, res) => {
   try {
-    const { whereSql, parametros } = montarFiltros(req.query);
-    const achados = db.prepare(
-      `SELECT * FROM vw_achados_detalhados ${whereSql} ORDER BY criado_em DESC, id DESC`
-    ).all(...parametros);
+    const { whereSql, parametros, ordem } = montarFiltros(req.query);
+    const achados = consultas.listarAchados(whereSql, parametros, { ordem });
 
-    const cabecalho = ['ID', 'Título', 'Descrição', 'Severidade', 'Status', 'Recomendação', 'Órgão', 'Criado por', 'Criado em'];
+    const cabecalho = ['ID', 'Título', 'Descrição', 'Severidade', 'Status', 'Recomendação', 'Órgão', 'Criado por', 'Criado em', 'Prazo limite', 'Dias de atraso'];
     const linhas = achados.map((a) => [
       a.id, a.titulo, a.descricao, a.severidade, a.status, a.recomendacao, a.orgao_nome, a.criado_por_nome, paraFortaleza(a.criado_em),
+      a.prazo_limite ? a.prazo_limite.split('-').reverse().join('/') : '', a.dias_atraso,
     ].map(celulaCsv).join(';'));
     const csv = '﻿' + [cabecalho.join(';'), ...linhas].join('\r\n') + '\r\n';
 
@@ -125,7 +162,7 @@ router.get('/exportar.csv', (req, res) => {
 router.get('/:id', (req, res) => {
   try {
     const id = v.idParam(req.params.id);
-    const achado = db.prepare('SELECT * FROM vw_achados_detalhados WHERE id = ?').get(id);
+    const achado = detalhar(id);
     if (!achado) return res.status(404).json({ sucesso: false, erro: 'Achado não encontrado.' });
     return res.status(200).json({ sucesso: true, achado });
   } catch (erro) {
@@ -150,12 +187,18 @@ router.put('/:id', (req, res) => {
         sucesso: false,
         erro: 'Este achado foi alterado por outra pessoa enquanto você o editava. Recarregue os dados atuais antes de salvar para não sobrescrever as alterações dela.',
         versao_atual: existente.versao,
-        achado: db.prepare('SELECT * FROM vw_achados_detalhados WHERE id = ?').get(id),
+        achado: detalhar(id),
       });
     }
 
     const orgao = db.prepare('SELECT id FROM orgaos WHERE id = ? AND excluido_em IS NULL').get(dados.orgao_id);
     if (!orgao) return res.status(400).json({ sucesso: false, erro: 'Órgão informado não existe.' });
+
+    // Máquina de estados: transição inválida = 409; falta de justificativa = 400
+    const motivo = regras.validarTransicao(existente.status, dados.status, {
+      motivo: corpo.motivo, planosPendentes: consultas.planosPendentes(id),
+    });
+    const resolvidoEm = existente.status === 'Implementado' ? existente.resolvido_em : relogio.agoraSql();
 
     // Memento: guarda um snapshot do estado atual ANTES de atualizar (permite desfazer)
     const originador = new Achado(existente);
@@ -168,15 +211,15 @@ router.put('/:id', (req, res) => {
         titulo: dados.titulo, descricao: dados.descricao, severidade: dados.severidade, status: dados.status, orgao_id: dados.orgao_id,
         recomendacao: dados.recomendacao === undefined ? existente.recomendacao : dados.recomendacao,
       });
-      gravarEstado(existente.id, originador.resumo());
-      auditoria.registrar({ usuarioId: req.usuario.id, acao: 'editar', entidadeId: existente.id, antes: auditoria.estadoAchado(existente), depois: auditoria.estadoAchado(originador.resumo()) });
+      gravarEstado(existente, originador.resumo(), resolvidoEm);
+      auditoria.registrar({ usuarioId: req.usuario.id, acao: 'editar', entidadeId: existente.id, antes: auditoria.estadoAchado(existente), depois: auditoria.estadoAchado(originador.resumo()), motivo });
       db.exec('COMMIT');
     } catch (erroTransacao) {
       db.exec('ROLLBACK');
       throw erroTransacao;
     }
 
-    const achado = db.prepare('SELECT * FROM vw_achados_detalhados WHERE id = ?').get(id);
+    const achado = detalhar(id);
     semelhantes.removerEmbedding(existente.id); // texto mudou: o vetor antigo ficou obsoleto
     semelhantes.atualizarEmbeddingEmSegundoPlano(existente.id);
 
@@ -231,8 +274,16 @@ router.post('/:id/desfazer', (req, res) => {
     db.exec('BEGIN');
     try {
       historico.desfazer();
+      const restaurado = originador.resumo();
+      // O desfazer volta ao estado anterior sem passar pelas transições, mas não pode criar um "Implementado" inconsistente
+      if (restaurado.status === 'Implementado' && existente.status !== 'Implementado' && consultas.planosPendentes(id) > 0) {
+        throw new ErroRegra('Não é possível desfazer: o achado voltaria a Implementado com planos de ação não concluídos.');
+      }
       persistencia.removerUltimo(db, existente.id);
-      gravarEstado(existente.id, originador.resumo());
+      const resolvidoEm = existente.status === 'Implementado'
+        ? existente.resolvido_em
+        : mudancaPara(id, 'Implementado')?.criado_em ?? relogio.agoraSql();
+      gravarEstado(existente, restaurado, resolvidoEm);
       auditoria.registrar({ usuarioId: req.usuario.id, acao: 'restaurar', entidadeId: existente.id, antes: auditoria.estadoAchado(existente), depois: auditoria.estadoAchado(originador.resumo()) });
       db.exec('COMMIT');
     } catch (erroTransacao) {
@@ -240,7 +291,7 @@ router.post('/:id/desfazer', (req, res) => {
       throw erroTransacao;
     }
 
-    const achado = db.prepare('SELECT * FROM vw_achados_detalhados WHERE id = ?').get(existente.id);
+    const achado = detalhar(existente.id);
     semelhantes.removerEmbedding(existente.id); // texto mudou: o vetor antigo ficou obsoleto
     semelhantes.atualizarEmbeddingEmSegundoPlano(existente.id);
     return res.status(200).json({ sucesso: true, mensagem: 'Última edição desfeita com sucesso!', achado });

@@ -51,9 +51,9 @@ test('PUT valida os mesmos campos e responde 404 para achado inexistente', async
   assert.strictEqual((await h.req('PUT', `/achados/${a.id}`, { token, body: { ...base, status: undefined } })).status, 400);
   assert.strictEqual((await h.req('PUT', `/achados/${a.id}`, { token, body: { ...base, severidade: 'X' } })).status, 400);
   assert.strictEqual((await h.req('PUT', '/achados/99999', { token, body: base })).status, 404);
-  const ok = await h.req('PUT', `/achados/${a.id}`, { token, body: { ...base, status: 'Implementado' } });
+  const ok = await h.req('PUT', `/achados/${a.id}`, { token, body: { ...base, status: 'Em análise' } });
   assert.strictEqual(ok.status, 200);
-  assert.strictEqual(ok.corpo.achado.status, 'Implementado');
+  assert.strictEqual(ok.corpo.achado.status, 'Em análise');
 });
 
 test('GET /achados/:id devolve o achado e 404 quando não existe', async () => {

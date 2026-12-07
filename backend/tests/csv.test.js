@@ -23,7 +23,7 @@ test('CSV: UTF-8 com BOM, separador ";", cabeçalhos em português e campos pedi
   assert.match(r.headers.get('content-disposition'), /achados\.csv/);
   assert.strictEqual(r.texto.charCodeAt(0), 0xFEFF, 'BOM no início');
   const linhas = r.texto.slice(1).split('\r\n');
-  assert.strictEqual(linhas[0], 'ID;Título;Descrição;Severidade;Status;Recomendação;Órgão;Criado por;Criado em');
+  assert.strictEqual(linhas[0], 'ID;Título;Descrição;Severidade;Status;Recomendação;Órgão;Criado por;Criado em;Prazo limite;Dias de atraso');
   assert.match(r.texto, /Secretaria de Obras;Maria Auditora;/);
 });
 

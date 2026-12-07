@@ -10,11 +10,11 @@ function estadoAchado(achado) {
   return estado;
 }
 
-function registrar({ usuarioId, acao, entidade = 'achado', entidadeId, antes = null, depois = null }) {
+function registrar({ usuarioId, acao, entidade = 'achado', entidadeId, antes = null, depois = null, motivo = null }) {
   db.prepare(
-    'INSERT INTO auditoria (usuario_id, acao, entidade, entidade_id, antes, depois) VALUES (?, ?, ?, ?, ?, ?)'
+    'INSERT INTO auditoria (usuario_id, acao, entidade, entidade_id, antes, depois, motivo) VALUES (?, ?, ?, ?, ?, ?, ?)'
   ).run(usuarioId, acao, entidade, entidadeId,
-    antes === null ? null : JSON.stringify(antes), depois === null ? null : JSON.stringify(depois));
+    antes === null ? null : JSON.stringify(antes), depois === null ? null : JSON.stringify(depois), motivo);
 }
 
 // Recortes guardados para planos de ação e órgãos
@@ -28,7 +28,7 @@ const lerJson = (texto) => { try { return texto ? JSON.parse(texto) : null; } ca
 // `where` é sempre um texto fixo deste módulo (os valores vão em parâmetros).
 function consultar(where, parametros) {
   const linhas = db.prepare(
-    `SELECT a.id, a.usuario_id, u.nome AS usuario_nome, a.acao, a.entidade, a.entidade_id, a.criado_em, a.antes, a.depois
+    `SELECT a.id, a.usuario_id, u.nome AS usuario_nome, a.acao, a.entidade, a.entidade_id, a.criado_em, a.antes, a.depois, a.motivo
      FROM auditoria a JOIN usuarios u ON u.id = a.usuario_id
      WHERE ${where}
      ORDER BY a.id DESC`
@@ -42,7 +42,7 @@ function consultar(where, parametros) {
       : [];
     return {
       id: l.id, usuario_id: l.usuario_id, usuario_nome: l.usuario_nome, acao: l.acao, entidade: l.entidade,
-      entidade_id: l.entidade_id, criado_em: l.criado_em, antes, depois, mudancas,
+      entidade_id: l.entidade_id, criado_em: l.criado_em, antes, depois, mudancas, motivo: l.motivo,
     };
   });
 }
