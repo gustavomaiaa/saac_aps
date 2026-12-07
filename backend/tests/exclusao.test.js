@@ -53,7 +53,7 @@ test('órgão cujos achados estão TODOS excluídos pode ser removido (exclusão
   assert.strictEqual((await h.req('DELETE', `/orgaos/${o.id}`, { token })).status, 404);
   assert.ok(h.db.prepare('SELECT excluido_em FROM orgaos WHERE id = ?').get(o.id).excluido_em);
   assert.ok(h.db.prepare('SELECT excluido_em FROM achados WHERE id = ?').get(a.id).excluido_em);
-  assert.strictEqual(h.db.prepare("SELECT COUNT(*) n FROM auditoria WHERE entidade_id = ? AND acao = 'excluir'").get(a.id).n, 1);
+  assert.strictEqual(h.db.prepare("SELECT COUNT(*) n FROM auditoria WHERE entidade = 'achado' AND entidade_id = ? AND acao = 'excluir'").get(a.id).n, 1);
   const dash = await h.req('GET', '/dashboard', { token });
   assert.ok(!dash.corpo.top_orgaos.some((x) => x.orgao_id === o.id));
   // não aceita achados novos nesse órgão

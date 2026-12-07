@@ -366,6 +366,7 @@ saac_aps/
 | Título do achado | texto de 5 a 200 caracteres, em uma linha |
 | Descrição | texto de 1 a 4.000 caracteres (não pode ser só espaços); aceita quebras de linha |
 | Recomendação | até 2.000 caracteres (opcional) |
+| Plano de ação | descrição de 5 a 2.000 caracteres, responsável de 3 a 120, prazo `AAAA-MM-DD` e status `Pendente`, `Em andamento` ou `Concluído` |
 | Nome do usuário / do órgão | 3 a 120 / 3 a 150 caracteres |
 | E-mail | até 254 caracteres, formato válido |
 | Senha | 6 caracteres no mínimo e **72 bytes** no máximo (limite do bcrypt) |

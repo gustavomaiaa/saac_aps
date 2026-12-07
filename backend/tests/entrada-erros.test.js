@@ -208,7 +208,7 @@ test('validacao: texto, inteiros, paginação e limites documentados', () => {
   assert.throws(() => v.idParam('07x'), ErroValidacao);
   assert.deepStrictEqual(v.paginacao({}), { pagina: 1, limite: 10 });
   assert.deepStrictEqual(v.paginacao({ pagina: '3', limite: '500' }), { pagina: 3, limite: 100 });
-  assert.deepStrictEqual(Object.keys(v.LIMITES).sort(), ['busca', 'codigoConvite', 'descricao', 'email', 'nomeOrgao', 'nomeUsuario', 'paginaLimiteMax', 'recomendacao', 'senha', 'titulo']);
+  assert.deepStrictEqual(Object.keys(v.LIMITES).sort(), ['busca', 'codigoConvite', 'descricao', 'email', 'nomeOrgao', 'nomeUsuario', 'paginaLimiteMax', 'planoDescricao', 'recomendacao', 'responsavel', 'senha', 'titulo']);
   assert.strictEqual(v.LIMITES.titulo.max, 200);
   assert.strictEqual(v.LIMITES.descricao.max, 4000);
 });

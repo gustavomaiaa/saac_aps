@@ -175,6 +175,24 @@ db.exec(`
 `);
 db.exec('CREATE INDEX IF NOT EXISTS idx_auditoria_entidade ON auditoria (entidade, entidade_id);');
 
+// --- Sprint V: planos de ação (1 achado possui N planos); exclusão lógica por `excluido` ---
+db.exec(`
+  CREATE TABLE IF NOT EXISTS planos_acao (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    achado_id INTEGER NOT NULL,
+    descricao TEXT NOT NULL,
+    responsavel TEXT NOT NULL,
+    prazo TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Pendente' CHECK (status IN ('Pendente', 'Em andamento', 'Concluído')),
+    criado_em TEXT NOT NULL DEFAULT (datetime('now')),
+    atualizado_em TEXT,
+    versao INTEGER NOT NULL DEFAULT 1,
+    excluido INTEGER NOT NULL DEFAULT 0 CHECK (excluido IN (0, 1)),
+    FOREIGN KEY (achado_id) REFERENCES achados(id)
+  );
+`);
+db.exec('CREATE INDEX IF NOT EXISTS idx_planos_achado ON planos_acao (achado_id, excluido);');
+
 // --- Sprint V: views usadas pelo dashboard e pelas listagens ---
 // Recriadas a cada inicializacao (nao guardam dados, entao e seguro e idempotente).
 db.exec('DROP VIEW IF EXISTS vw_achados_detalhados;');

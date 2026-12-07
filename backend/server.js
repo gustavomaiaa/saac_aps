@@ -22,6 +22,7 @@ const orgaosRoutes = require('./routes/orgaos');
 const achadosRoutes = require('./routes/achados');
 const dashboardRoutes = require('./routes/dashboard');
 const iaRoutes = require('./routes/ia');
+const planosRoutes = require('./routes/planos');
 const { rotaNaoEncontrada, tratadorGlobal } = require('./middleware/erros');
 
 const app = express();
@@ -47,6 +48,7 @@ app.use('/api/orgaos', orgaosRoutes);
 app.use('/api/achados', achadosRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/ia', iaRoutes);
+app.use('/api', planosRoutes); // /api/achados/:id/planos e /api/planos/:id
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', servico: 'SAAC API', versao: '1.1.0' });

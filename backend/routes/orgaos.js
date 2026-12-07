@@ -7,6 +7,13 @@ const autenticarToken = require('../middleware/auth');
 const { exigirAdmin } = autenticarToken;
 const { tratarErro } = require('../middleware/erros');
 const v = require('../services/validacao');
+const auditoria = require('../services/auditoria');
+
+// Registra na trilha de auditoria o que foi feito com um órgão
+const auditarOrgao = (req, acao, id, antes, depois) => auditoria.registrar({
+  usuarioId: req.usuario.id, acao, entidade: 'orgao', entidadeId: id,
+  antes: antes && auditoria.estadoOrgao(antes), depois,
+});
 
 const router = express.Router();
 router.use(autenticarToken);
@@ -19,6 +26,7 @@ router.post('/', exigirAdmin, (req, res) => {
     const { nome, tipo } = v.validarOrgao(corpo);
     const resultado = db.prepare('INSERT INTO orgaos (nome, tipo) VALUES (?, ?)').run(nome, tipo);
     const orgao = db.prepare('SELECT * FROM orgaos WHERE id = ?').get(resultado.lastInsertRowid);
+    auditarOrgao(req, 'criar', orgao.id, null, auditoria.estadoOrgao(orgao));
     return res.status(201).json({ sucesso: true, mensagem: 'Órgão cadastrado com sucesso!', orgao });
   } catch (erro) {
     return tratarErro(res, erro, 'Erro ao criar órgão', 'Erro interno ao cadastrar órgão.');
@@ -56,10 +64,11 @@ router.put('/:id', exigirAdmin, (req, res) => {
     const corpo = v.corpoJson(req);
     v.exigir(corpo, ['nome', 'tipo'], 'Nome e tipo são obrigatórios.');
     const { nome, tipo } = v.validarOrgao(corpo);
-    const existente = db.prepare('SELECT id FROM orgaos WHERE id = ? AND excluido_em IS NULL').get(id);
+    const existente = db.prepare('SELECT * FROM orgaos WHERE id = ? AND excluido_em IS NULL').get(id);
     if (!existente) return res.status(404).json({ sucesso: false, erro: 'Órgão não encontrado.' });
     db.prepare('UPDATE orgaos SET nome = ?, tipo = ? WHERE id = ?').run(nome, tipo, id);
     const orgao = db.prepare('SELECT * FROM orgaos WHERE id = ?').get(id);
+    auditarOrgao(req, 'editar', id, existente, auditoria.estadoOrgao(orgao));
     return res.status(200).json({ sucesso: true, mensagem: 'Órgão atualizado com sucesso!', orgao });
   } catch (erro) {
     return tratarErro(res, erro, 'Erro ao atualizar órgão', 'Erro interno ao atualizar órgão.');
@@ -69,7 +78,7 @@ router.put('/:id', exigirAdmin, (req, res) => {
 router.delete('/:id', exigirAdmin, (req, res) => {
   try {
     const id = v.idParam(req.params.id);
-    const existente = db.prepare('SELECT id FROM orgaos WHERE id = ? AND excluido_em IS NULL').get(id);
+    const existente = db.prepare('SELECT * FROM orgaos WHERE id = ? AND excluido_em IS NULL').get(id);
     if (!existente) return res.status(404).json({ sucesso: false, erro: 'Órgão não encontrado.' });
     const vinculados = db.prepare(
       'SELECT COUNT(*) AS total, SUM(CASE WHEN excluido_em IS NULL THEN 1 ELSE 0 END) AS ativos FROM achados WHERE orgao_id = ?'
@@ -84,12 +93,14 @@ router.delete('/:id', exigirAdmin, (req, res) => {
     // o órgão, então o órgão também é removido de forma lógica (some das listas e não aceita novos achados)
     if (vinculados.total > 0) {
       db.prepare("UPDATE orgaos SET excluido_em = datetime('now') WHERE id = ?").run(id);
+      auditarOrgao(req, 'excluir', id, existente, { excluido: true });
       return res.status(200).json({
         sucesso: true,
         mensagem: 'Órgão removido. Os achados já excluídos continuam preservados no histórico.',
       });
     }
     db.prepare('DELETE FROM orgaos WHERE id = ?').run(id);
+    auditarOrgao(req, 'excluir', id, existente, { excluido: true });
     return res.status(200).json({ sucesso: true, mensagem: 'Órgão excluído com sucesso!' });
   } catch (erro) {
     return tratarErro(res, erro, 'Erro ao excluir órgão', 'Erro interno ao excluir órgão.');

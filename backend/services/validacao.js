@@ -1,13 +1,15 @@
 // services/validacao.js — validação central de entrada (tipos, tamanhos, enums e IDs).
 // Todas as funções lançam ErroValidacao (HTTP 400, mensagem em português) e devolvem valores já normalizados.
 const { ErroValidacao } = require('../middleware/erros');
-const { SEVERIDADES, STATUS, TIPOS_ORGAO, AREAS } = require('./dominio');
+const { SEVERIDADES, STATUS, TIPOS_ORGAO, AREAS, STATUS_PLANO } = require('./dominio');
 
 // Limites documentados (README, seção "Limites de entrada")
 const LIMITES = {
   titulo: { min: 5, max: 200 },
   descricao: { min: 1, max: 4000 },
   recomendacao: { max: 2000 },
+  planoDescricao: { min: 5, max: 2000 },   // cabe uma recomendação inteira
+  responsavel: { min: 3, max: 120 },
   nomeUsuario: { min: 3, max: 120 },
   nomeOrgao: { min: 3, max: 150 },
   email: { max: 254 },
@@ -138,6 +140,34 @@ function validarAchado(corpo, { statusObrigatorio }) {
   return dados;
 }
 
+// Data de calendário no formato AAAA-MM-DD (recusa datas inexistentes como 2026-02-30)
+function dataIso(valor, rotulo) {
+  if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+    throw new ErroValidacao(`${rotulo} deve estar no formato AAAA-MM-DD.`);
+  }
+  const d = new Date(`${valor}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== valor) {
+    throw new ErroValidacao(`${rotulo} não é uma data válida.`);
+  }
+  return valor;
+}
+
+// Corpo de plano de ação (POST/PUT). No PUT o status é obrigatório; `versao` é opcional (controle de conflito).
+function validarPlano(corpo, { statusObrigatorio }) {
+  const dados = {
+    descricao: texto(corpo.descricao, 'A descrição do plano', { ...LIMITES.planoDescricao, multilinha: true }),
+    responsavel: texto(corpo.responsavel, 'O responsável', LIMITES.responsavel),
+    prazo: dataIso(corpo.prazo, 'O prazo'),
+  };
+  if (statusObrigatorio || (corpo.status !== undefined && corpo.status !== null && corpo.status !== '')) {
+    dados.status = opcao(corpo.status, STATUS_PLANO, 'Status do plano inválido');
+  } else {
+    dados.status = 'Pendente';
+  }
+  if (corpo.versao !== undefined && corpo.versao !== null) dados.versao = inteiroPositivo(corpo.versao, 'Versão');
+  return dados;
+}
+
 function validarOrgao(corpo) {
   return {
     nome: texto(corpo.nome, 'O nome', LIMITES.nomeOrgao),
@@ -172,5 +202,5 @@ function validarCadastro(corpo) {
 
 module.exports = {
   LIMITES, corpoJson, exigir, texto, inteiroPositivo, idParam, inteiroQuery, textoQuery, opcao,
-  paginacao, filtrosAchados, recomendacaoOpcional, validarAchado, validarOrgao, email, senha, validarCadastro,
+  paginacao, filtrosAchados, recomendacaoOpcional, validarAchado, validarOrgao, validarPlano, dataIso, email, senha, validarCadastro,
 };

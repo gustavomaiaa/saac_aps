@@ -190,7 +190,7 @@ router.put('/:id', (req, res) => {
 router.get('/:id/auditoria', (req, res) => {
   try {
     const id = v.idParam(req.params.id);
-    const registros = auditoria.listar('achado', id);
+    const registros = auditoria.listarDoAchado(id); // inclui o que foi feito nos planos de ação
     if (registros.length === 0 && !db.prepare('SELECT id FROM achados WHERE id = ?').get(id)) {
       return res.status(404).json({ sucesso: false, erro: 'Achado não encontrado.' });
     }
