@@ -23,13 +23,18 @@ registrado contra uma entidade correta e atualizada**.
 - **F1.CA4** — Excluir um órgão sem achados; com achado ativo a exclusão é bloqueada (409); com achados apenas excluídos, a remoção é lógica.
 - **F1.CA5** — Só o administrador cria, edita e exclui (auditor recebe 403, sem login 401); qualquer usuário logado consulta.
 - **F1.CA6** — Criação, edição e exclusão ficam registradas na trilha de auditoria.
+- **F1.CA7** — Cada órgão tem um índice de conformidade calculado por SQL/serviço (sem IA) a partir dos achados abertos, atrasos, reincidência e resolvidos.
+- **F1.CA8** — O índice vai de 0 a 100 e classifica o órgão em Baixo, Médio ou Alto risco.
+- **F1.CA9** — Há um ranking e uma tela de detalhe do órgão com indicadores, achados abertos e linha do tempo.
 
 **Regras de negócio:** nome e tipo obrigatórios; tipos permitidos: Prefeitura, Secretaria, Autarquia, Câmara Municipal e
-Fundação; não se apaga um órgão que ainda tem achados ativos.
+Fundação; não se apaga um órgão que ainda tem achados ativos; índice de conformidade e classificação de risco.
 
-**Endpoints:** `POST /api/orgaos` · `GET /api/orgaos` · `GET /api/orgaos/:id` · `PUT /api/orgaos/:id` · `DELETE /api/orgaos/:id`
+**Endpoints:** `POST /api/orgaos` · `GET /api/orgaos` · `GET /api/orgaos/:id` · `PUT /api/orgaos/:id` · `DELETE /api/orgaos/:id` ·
+`GET /api/orgaos/ranking` · `GET /api/orgaos/:id/detalhe`
 
-**Tela:** `frontend/orgaos.html` (lista, formulário de cadastro/edição e confirmação de exclusão).
+**Telas:** `frontend/orgaos.html` (lista com índice, formulário de cadastro/edição e confirmação de exclusão) e
+`frontend/orgao.html` (indicadores, achados abertos e linha do tempo).
 
 ---
 
@@ -55,6 +60,7 @@ conformidades com rastreabilidade**.
 - **F2.CA13** — O prazo limite é calculado pela severidade (Crítico 15, Alto 30, Médio 60, Baixo 90 dias) a partir da abertura.
 - **F2.CA14** — A lista e o detalhe mostram "No prazo", "Vence em até 7 dias" ou "Atrasado", há filtro de atrasados e o relatório informa os dias de atraso.
 - **F2.CA15** — A pontuação de risco dos achados abertos permite ordenar do maior para o menor risco.
+- **F2.CA16** — O dashboard mostra atrasados, taxa de resolução, tempo médio de resolução, planos vencidos e abertos x resolvidos por mês.
 
 **Regras de negócio:** severidades Crítico, Alto, Médio e Baixo; status Em aberto, Em análise, Implementado e Rejeitado com
 máquina de estados; SLA por severidade; pontuação de risco; histórico de versões pelo padrão Memento; a IA local apenas
@@ -82,11 +88,17 @@ sugere. Fórmulas no [README](../README.md#11-regras-de-negócio).
 - **F3.CA6** — Só o autor do achado ou um administrador altera os planos (403 para os demais).
 - **F3.CA7** — Criar, editar e excluir planos aparece na trilha de auditoria do achado.
 - **F3.CA8** — Entradas inválidas (descrição curta, data inexistente, status desconhecido) são recusadas (400).
+- **F3.CA9** — O prazo não pode ser anterior à criação do plano.
+- **F3.CA10** — Plano vencido (prazo passado e não concluído) é destacado.
+- **F3.CA11** — A lista e o detalhe mostram o progresso do achado (% de planos concluídos); com todos concluídos o sistema sugere Implementado, sem forçar.
+- **F3.CA12** — Planos de um achado encerrado são somente leitura (409): é preciso reabrir o achado.
+- **F3.CA13** — A IA sugere o prazo do plano, mas o código só aceita o que cabe no SLA da severidade (senão usa o padrão) e mostra o aviso de revisão.
 
-**Regras de negócio:** status Pendente, Em andamento e Concluído; a recomendação aceita da IA pode virar plano, com o
-texto editável antes de salvar.
+**Regras de negócio:** status Pendente, Em andamento e Concluído; responsável e prazo obrigatórios; vencimento e
+progresso; achado encerrado não muda planos; a recomendação aceita da IA pode virar plano, com o texto editável antes de
+salvar.
 
-**Endpoints:** `GET/POST /api/achados/:id/planos` · `GET/PUT/DELETE /api/planos/:id`
+**Endpoints:** `GET/POST /api/achados/:id/planos` · `GET/PUT/DELETE /api/planos/:id` · `POST /api/ia/prazo-plano`
 
 **Tela:** aba **Planos de ação** no detalhe do achado (`frontend/achados.html` + `frontend/js/planos.js`) e botão
 **Salvar como plano de ação** ao aceitar a recomendação da IA.

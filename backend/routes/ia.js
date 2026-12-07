@@ -10,6 +10,8 @@ const { ErroValidacao, asyncHandler } = require('../middleware/erros');
 const { limitarIAGeracao, limitarIASemelhantes } = require('../middleware/limiteTaxa');
 const v = require('../services/validacao');
 const { SEVERIDADES } = require('../services/dominio');
+const regras = require('../services/regras');
+const relogio = require('../services/relogio');
 
 const router = express.Router();
 router.use(autenticarToken);
@@ -139,6 +141,54 @@ router.post('/severidade', limitarIAGeracao, asyncHandler(async (req, res) => {
   }
 }));
 
+// --- Prazo sugerido para um plano de ação ---
+
+// Extrai o número de dias do texto do modelo; null se não for um inteiro entre 1 e o SLA da severidade
+function interpretarPrazo(texto, maximo) {
+  let obj = null;
+  try { obj = JSON.parse(texto); } catch (e) {
+    const trecho = texto.match(/\{[\s\S]*\}/);
+    if (trecho) { try { obj = JSON.parse(trecho[0]); } catch (e2) { obj = null; } }
+  }
+  const dias = obj && typeof obj === 'object' ? obj.dias : null;
+  return Number.isInteger(dias) && dias >= 1 && dias <= maximo ? dias : null;
+}
+
+// A IA só sugere: o código confere se o prazo cabe no SLA do achado; se não couber, usa o padrão (o próprio SLA)
+router.post('/prazo-plano', limitarIAGeracao, asyncHandler(async (req, res) => {
+  try {
+    const corpo = v.corpoJson(req);
+    v.exigir(corpo, ['achado_id', 'descricao'], 'Informe o achado e a descrição do plano.');
+    const achadoId = v.inteiroPositivo(corpo.achado_id, 'achado_id');
+    const descricao = v.texto(corpo.descricao, 'A descrição do plano', { ...v.LIMITES.planoDescricao, multilinha: true });
+    const achado = db.prepare('SELECT * FROM vw_achados_detalhados WHERE id = ?').get(achadoId);
+    if (!achado) return res.status(404).json({ sucesso: false, erro: 'Achado não encontrado.' });
+
+    const sla = regras.CONFIG.slaDias[achado.severidade];
+    const base_utilizada = { titulo: achado.titulo, severidade: achado.severidade, plano: descricao, maximo_dias: sla };
+    const r = await ia.gerar(ia.promptPrazo(base_utilizada), { temperature: 0.2, num_predict: 60, json: true });
+    const sugerido = interpretarPrazo(r.texto, sla);
+    const dias = sugerido ?? sla;
+    const usoId = registrarUso({ usuarioId: req.usuario.id, tipo: 'prazo', achadoId, modelo: r.modelo, tempoMs: r.tempo_ms });
+    if (sugerido === null) db.prepare("UPDATE ia_uso SET resultado = 'descartada' WHERE id = ?").run(usoId);
+    return res.status(200).json({
+      sucesso: true,
+      dias,
+      prazo: relogio.somarDias(relogio.hoje(), dias),
+      origem: sugerido === null ? 'padrao' : 'ia',
+      aviso: sugerido === null
+        ? `A IA não devolveu um prazo dentro do SLA (${sla} dias para ${achado.severidade}); foi usado o prazo padrão. Revise antes de salvar.`
+        : 'Prazo sugerido pela IA. Revise antes de salvar: a decisão é do auditor.',
+      modelo: r.modelo,
+      tempo_ms: r.tempo_ms,
+      base_utilizada,
+      uso_id: usoId,
+    });
+  } catch (erro) {
+    return responderErro(res, erro, 'prazo sugerido');
+  }
+}));
+
 // --- Achados semelhantes (embeddings + cosseno) ---
 router.get('/semelhantes', limitarIASemelhantes, asyncHandler(async (req, res) => {
   try {
@@ -234,7 +284,7 @@ router.get('/metricas', (req, res) => {
               COALESCE(SUM(resultado = 'pendente'), 0) AS pendentes
        FROM ia_uso`
     ).get();
-    const por_tipo = { recomendacao: 0, padroes: 0, severidade: 0 };
+    const por_tipo = { recomendacao: 0, padroes: 0, severidade: 0, prazo: 0 };
     db.prepare('SELECT tipo, COUNT(*) AS total FROM ia_uso GROUP BY tipo').all().forEach((l) => { por_tipo[l.tipo] = l.total; });
     const decididas = m.aceitas + m.descartadas;
     return res.status(200).json({

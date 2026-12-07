@@ -8,6 +8,8 @@ const { exigirAdmin } = autenticarToken;
 const { tratarErro } = require('../middleware/erros');
 const v = require('../services/validacao');
 const auditoria = require('../services/auditoria');
+const consultas = require('../services/consultas');
+const regras = require('../services/regras');
 
 // Registra na trilha de auditoria o que foi feito com um órgão
 const auditarOrgao = (req, acao, id, antes, depois) => auditoria.registrar({
@@ -41,9 +43,41 @@ router.get('/', (req, res) => {
        WHERE o.excluido_em IS NULL
        GROUP BY o.id ORDER BY o.nome ASC`
     ).all();
-    return res.status(200).json({ sucesso: true, orgaos });
+    const indices = new Map(consultas.indicesOrgaos().map((o) => [o.id, o]));
+    return res.status(200).json({
+      sucesso: true,
+      orgaos: orgaos.map((o) => ({ ...o, indice: indices.get(o.id).indice, classificacao: indices.get(o.id).classificacao })),
+    });
   } catch (erro) {
     return tratarErro(res, erro, 'Erro ao listar órgãos', 'Erro interno ao listar órgãos.');
+  }
+});
+
+// Ranking de conformidade (declarado antes de '/:id' para não ser confundido com um id)
+router.get('/ranking', (req, res) => {
+  try {
+    return res.status(200).json({ sucesso: true, ranking: consultas.rankingOrgaos() });
+  } catch (erro) {
+    return tratarErro(res, erro, 'Erro ao calcular o ranking', 'Erro interno ao calcular o ranking.');
+  }
+});
+
+// Detalhe do órgão: indicadores de conformidade, achados abertos e linha do tempo
+router.get('/:id/detalhe', (req, res) => {
+  try {
+    const id = v.idParam(req.params.id);
+    const orgao = db.prepare('SELECT * FROM orgaos WHERE id = ? AND excluido_em IS NULL').get(id);
+    if (!orgao) return res.status(404).json({ sucesso: false, erro: 'Órgão não encontrado.' });
+    const filtro = `WHERE orgao_id = ? AND status IN (${regras.STATUS_ABERTOS.map(() => '?').join(', ')})`;
+    return res.status(200).json({
+      sucesso: true,
+      orgao,
+      indicadores: consultas.rankingOrgaos().find((o) => o.id === id),
+      achados_abertos: consultas.listarAchados(filtro, [id, ...regras.STATUS_ABERTOS], { ordem: 'risco' }),
+      linha_do_tempo: consultas.linhaDoTempo(id),
+    });
+  } catch (erro) {
+    return tratarErro(res, erro, 'Erro ao detalhar órgão', 'Erro interno ao detalhar o órgão.');
   }
 });
 

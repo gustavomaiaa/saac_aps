@@ -2,6 +2,7 @@
 const express = require('express');
 const db = require('../db');
 const autenticarToken = require('../middleware/auth');
+const consultas = require('../services/consultas');
 
 const router = express.Router();
 router.use(autenticarToken);
@@ -37,6 +38,7 @@ router.get('/', (req, res) => {
       por_severidade: contagemPor('severidade', SEVERIDADES),
       por_status: contagemPor('status', STATUS),
       top_orgaos: topOrgaos,
+      ...consultas.indicadoresDashboard(),
     });
   } catch (erro) {
     console.error('Erro ao gerar dashboard:', erro);

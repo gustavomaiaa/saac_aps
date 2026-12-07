@@ -182,6 +182,23 @@ function promptSeveridade(titulo, descricao) {
   ].join('\n');
 }
 
+// Prazo sugerido para um plano de ação (o código valida o resultado contra o SLA)
+function promptPrazo({ titulo, severidade, plano, maximo_dias: maximo }) {
+  const d = neutralizarDelimitador;
+  return [
+    'Você é um auditor sênior de controle interno e conformidade no setor público.',
+    INSTRUCAO_DADO,
+    `Estime em quantos dias corridos o plano de ação entre as tags pode ser concluído. Use um número inteiro de 1 a ${maximo}.`,
+    'Responda SOMENTE com JSON no formato {"dias": <número inteiro>}.',
+    '',
+    '<achado>',
+    `Severidade: ${severidade}`,
+    `Título: ${d(titulo)}`,
+    `Plano de ação: ${d(plano)}`,
+    '</achado>',
+  ].join('\n');
+}
+
 const { neutralizarDelimitador } = require('./filtroIA');
 
-module.exports = { promptSeveridade, gerar, embedding, modeloEmbedding, status, promptRecomendacao, promptPadroes, ErroIA, MSG_INDISPONIVEL };
+module.exports = { promptPrazo, promptSeveridade, gerar, embedding, modeloEmbedding, status, promptRecomendacao, promptPadroes, ErroIA, MSG_INDISPONIVEL };
