@@ -51,3 +51,18 @@
 ### Como o ambiente local mudou
 - `backend/.env` (não versionado) precisa de `JWT_SECRET` forte e `CODIGO_CONVITE`; o `.env` local deste computador foi atualizado (segredo aleatório novo; convite de demonstração `saac-convite-2026`). Tokens antigos deixam de valer (basta entrar de novo).
 - Bancos existentes são migrados sozinhos (colunas `achados.versao` e `orgaos.excluido_em`).
+
+## Sprint V — Funcionalidade de Negócio
+- [x] Modelo relacional ([docs/MODELO_RELACIONAL.md](docs/MODELO_RELACIONAL.md)), conferido por teste contra o schema real
+- [x] Três funcionalidades com CRUD, tela e banco: Órgãos, Achados e Planos de ação ([docs/SPRINT_V.md](docs/SPRINT_V.md))
+- [x] Milestone e issues no GitHub (#28 a #37)
+- [x] Máquina de estados, SLA, pontuação de risco, índice de conformidade, progresso dos planos, indicadores e prazo sugerido por IA
+- [x] Migração automática do banco existente e `npm run demo`
+- [x] 206 testes; verificação do fluxo no navegador com prints em `docs/prints/sprint5-*.png`
+- [x] Roteiro do vídeo ([docs/VIDEO_SPRINT_V.md](docs/VIDEO_SPRINT_V.md)) e entrega ([docs/ENTREGA_SPRINT_V.md](docs/ENTREGA_SPRINT_V.md))
+- [ ] Gravar o vídeo e publicar o link no Classroom
+
+### Testes antigos ajustados por mudança de regra
+- `achados-validacao` e `dashboard`: não é mais possível ir direto de *Em aberto* a *Implementado* nem criar um achado já implementado.
+- `csv` e `dados-tempo`: o CSV ganhou as colunas "Prazo limite" e "Dias de atraso" no fim.
+

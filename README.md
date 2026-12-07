@@ -50,6 +50,12 @@ Stack: Node.js + Express, SQLite nativo (`node:sqlite`), JWT, HTML/CSS/JavaScrip
 | RF15 | Proteções: validação de entrada, erros sem vazamento, segredo JWT obrigatório, cadastro por convite, limites de taxa, cabeçalhos de segurança e CORS restrito |
 | RF16 | Severidade sugerida por IA local (valor validado, justificativa curta), confirmada pelo usuário |
 | RF17 | Achados semelhantes por embeddings, com alerta de possível duplicidade ao cadastrar |
+| RF18 | CRUD de planos de ação de cada achado (responsável, prazo, status, vencimento e progresso) |
+| RF19 | Máquina de estados do achado, com justificativa para rejeitar e reabrir |
+| RF20 | Prazo limite (SLA) por severidade, indicador de atraso e pontuação de risco |
+| RF21 | Índice de conformidade, ranking e detalhe de cada órgão |
+| RF22 | Indicadores de prazos e resolução no dashboard e no relatório |
+| RF23 | Prazo de plano sugerido por IA local e conferido pelo sistema contra o SLA |
 
 ## 3. Arquitetura
 
@@ -69,8 +75,8 @@ flowchart TB
     end
     subgraph "Lógica (backend)"
       M["middleware<br/>auth, limiteLogin, helmet, cors"]
-      R["routes<br/>auth, orgaos, achados, dashboard, ia"]
-      V["services<br/>ia, padroes, auditoria"]
+      R["routes<br/>auth, orgaos, achados, planos, dashboard, ia"]
+      V["services<br/>regras, consultas, ia, padroes, auditoria"]
       ME["memento/achado.js"]
     end
     subgraph Dados
@@ -94,8 +100,9 @@ flowchart TB
 ### 4.2 Camadas `routes / services / db`
 
 - `routes/` recebem a requisição, validam entrada, aplicam permissões e montam a resposta HTTP.
-- `services/` concentram regras reutilizáveis e integrações (`ia.js` fala com o Ollama; `padroes.js` calcula fatos e valida a
-  resposta da IA; `auditoria.js` grava e consulta a trilha).
+- `services/` concentram regras reutilizáveis e integrações (`regras.js` tem os parâmetros e fórmulas de negócio;
+  `consultas.js` calcula risco, conformidade e indicadores em SQL; `relogio.js` fornece a data atual, substituível nos testes;
+  `ia.js` fala com o Ollama; `padroes.js` calcula fatos e valida a resposta da IA; `auditoria.js` grava e consulta a trilha).
 - `db.js` é o único ponto que abre o banco, cria tabelas/views e executa migrações.
 
 ### 4.3 Memento — `backend/memento/achado.js`
@@ -142,6 +149,7 @@ A IA roda no **Ollama, na própria máquina** (`OLLAMA_URL`, padrão `http://loc
 | Recomendação | Título, descrição, severidade e nome/tipo do órgão do achado em edição | Usuários, e-mails, senhas, outros achados, histórico, auditoria |
 | Severidade sugerida | Apenas título e descrição digitados no formulário | Órgão, usuários, outros achados |
 | Achados semelhantes | Título e descrição (texto do achado novo e de cada achado salvo, para gerar o vetor) | Usuários, e-mails, senhas, histórico, auditoria |
+| Prazo de plano | Título e severidade do achado e a descrição do plano | Órgão, usuários, outros achados |
 | Análise de padrões | Apenas **fatos agregados** (contagens, rankings e percentuais) calculados pelo sistema | Títulos, descrições ou qualquer texto individual dos achados |
 
 Medidas alinhadas a princípios da **LGPD**:
@@ -206,12 +214,18 @@ funcionando e a IA informa "IA local indisponível. Verifique se o Ollama está 
 | RF15 Proteções | `login.html`, `cadastro.html` e telas de IA (mensagens 400/403/429) | `POST /api/auth/*`, `/api/ia/*` | `seguranca`, `entrada-erros`, `convite-permissoes`, `limites` |
 | RF16 Severidade sugerida | `achados.html` (Sugerir severidade com IA) | `POST /api/ia/severidade` | `ia-severidade-semelhantes` (válida, inválida 502, justificativa, 503) |
 | RF17 Achados semelhantes | `achados.html` (Achados parecidos / duplicidade) | `GET /api/ia/semelhantes`, `npm run embeddings` | `ia-severidade-semelhantes` (cosseno, limiar, modelo ausente, reindexação), `dados-tempo` (vetor sem corrida) |
-| Dados de demonstração | — | `npm run seed` | `seed` |
+| RF18 Planos de ação | `achados.html` (aba Planos de ação) | `/api/achados/:id/planos`, `/api/planos/:id` | `planos`, `regras-orgaos-planos` |
+| RF19 Máquina de estados | `achados.html` (status e justificativa) | `PUT /api/achados/:id` | `regras-achados` |
+| RF20 SLA e risco | `achados.html` (colunas Prazo e Risco, filtro "Só atrasados") | `GET /api/achados?atrasados=1&ordem=risco` | `regras-achados` |
+| RF21 Conformidade | `orgaos.html`, `orgao.html` | `/api/orgaos/ranking`, `/api/orgaos/:id/detalhe` | `regras-orgaos-planos` |
+| RF22 Indicadores | `dashboard.html`, `relatorio.html` | `GET /api/dashboard` | `regras-dashboard` |
+| RF23 Prazo sugerido | `achados.html` (Sugerir prazo com IA) | `POST /api/ia/prazo-plano` | `regras-orgaos-planos` |
+| Dados de demonstração e migração | — | `npm run seed`, `npm run demo` | `seed`, `migracao-demo` |
 
 ## 7. Como rodar
 
 Requisitos: **Node.js 22.5+** (módulo `node:sqlite`) e, para a IA, o **Ollama**. O CI valida o projeto no **Node 22**
-(`npm ci` + `npm test`, 149 testes), e o desenvolvimento local foi feito no Node 24.
+(`npm ci` + `npm test`, 206 testes), e o desenvolvimento local foi feito no Node 24.
 
 ### 7.1 Ollama (IA local)
 
@@ -231,6 +245,14 @@ npm start                     # API em http://localhost:3000
 npm run seed                  # (opcional) dados de demonstração (gera embeddings se o Ollama estiver no ar)
 npm run embeddings            # (opcional) gera embeddings dos achados existentes (--todos para regenerar)
 npm test                      # testes (não exigem Ollama)
+```
+
+**Demonstração sem tocar no seu banco:** `npm run demo` recria o `backend/demo.db` do zero (datas relativas a hoje) e
+`npm run demo:start` sobe a API usando esse arquivo. A verificação do fluxo no navegador está em
+`scripts/verificacao-sprint5.js` (exige `playwright-core` instalado fora do projeto; ver o cabeçalho do arquivo).
+
+```bash
+npm run demo && npm run demo:start
 ```
 
 Frontend (estático) — o CORS libera por padrão `http://localhost:5500`, `http://127.0.0.1:5500` e `http://localhost:8080`:
@@ -298,7 +320,9 @@ Após `npm run seed`:
 |--------|-------|--------|
 | `admin@saac.demo` | `admin123` | administrador |
 
-O seed cria ainda 4 órgãos e 12 achados (a Prefeitura e a Secretaria de Saúde são reincidentes). Para ver as permissões, cadastre
+O seed cria ainda 4 órgãos, 12 achados e planos de ação, com datas relativas ao dia em que roda: há achados atrasados e perto
+do prazo, um achado com planos parciais, outro pronto para ser marcado como Implementado e órgãos nas três classes de risco
+(Prefeitura: alto; Secretaria de Saúde: médio; Autarquia e Câmara: baixo). Para ver as permissões, cadastre
 um segundo usuário pela tela de cadastro, informando o **código de convite** (`CODIGO_CONVITE` do `.env`); ele entra como `auditor`. O admin do seed faz login normalmente, sem convite.
 Num banco sem usuários, o primeiro cadastro (também com convite) vira `admin`; o usual é rodar `npm run seed`.
 
@@ -314,16 +338,21 @@ Todas as rotas, exceto cadastro/login/health, exigem `Authorization: Bearer <tok
 | GET | `/api/auth/verify` | Valida o token e devolve o usuário |
 | POST / GET | `/api/orgaos` | Criar (**somente admin**) / listar órgãos |
 | GET / PUT / DELETE | `/api/orgaos/:id` | Detalhe / editar e excluir (**somente admin**; `409` se tiver achados ativos) |
+| GET | `/api/orgaos/ranking` | Órgãos ordenados pelo índice de conformidade |
+| GET | `/api/orgaos/:id/detalhe` | Indicadores, achados abertos por risco e linha do tempo |
+| GET / POST | `/api/achados/:id/planos` | Listar (com progresso) / criar plano de ação |
+| GET / PUT / DELETE | `/api/planos/:id` | Consultar, editar (aceita `versao`) e excluir logicamente |
+| POST | `/api/ia/prazo-plano` | `{ achado_id, descricao }` → `{ prazo, dias, origem, aviso }` |
 | POST | `/api/achados` | Criar achado |
-| GET | `/api/achados` | Listar: `severidade`, `status`, `orgao_id`, `q`, `pagina`, `limite` → `{ dados, total, pagina, paginas }` |
+| GET | `/api/achados` | Listar: `severidade`, `status`, `orgao_id`, `q`, `atrasados=1`, `ordem=risco`, `pagina`, `limite` → `{ dados, total, pagina, paginas }` |
 | GET | `/api/achados/exportar.csv` | CSV (UTF-8 com BOM, `;`) com os mesmos filtros |
 | GET | `/api/achados/:id` | Detalhe |
-| PUT | `/api/achados/:id` | Editar (snapshot + auditoria) — criador ou admin. Aceita `versao` (409 se estiver desatualizada) |
+| PUT | `/api/achados/:id` | Editar (snapshot + auditoria) — criador ou admin. Aceita `versao` e `motivo`; `409` para versão desatualizada ou transição inválida |
 | DELETE | `/api/achados/:id` | Exclusão lógica — criador ou admin |
 | GET | `/api/achados/:id/historico` | Histórico de edições (`rotulo`, `criado_em`) |
 | POST | `/api/achados/:id/desfazer` | Desfaz a última edição (`409 "Nada a desfazer."`) |
 | GET | `/api/achados/:id/auditoria` | Trilha de auditoria (quem, ação, quando, antes/depois, campos alterados) |
-| GET | `/api/dashboard` | Totais, por severidade, por status, top 5 órgãos |
+| GET | `/api/dashboard` | Totais, por severidade e status, top 5 órgãos, atrasados, taxa e tempo de resolução, planos vencidos, mensal |
 | GET | `/api/ia/status` | Ollama no ar? Modelo instalado? |
 | POST | `/api/ia/severidade` | `{ titulo, descricao }` → `{ severidade, justificativa, modelo, tempo_ms, uso_id }` (502 se a severidade vier inválida) |
 | GET | `/api/ia/semelhantes` | `?titulo&descricao[&orgao_id&excluir_id]` → 3 mais parecidos `{ id, titulo, orgao_nome, severidade, percentual }` + `possivel_duplicidade` |
@@ -340,24 +369,99 @@ Erros da IA: `503` (Ollama fora do ar/modelo ausente), `504` (tempo esgotado), `
 saac_aps/
 ├── README.md, PROGRESSO.md, docker-compose.yml
 ├── .github/workflows/ci.yml      # npm ci + npm test no Node 22
-├── docs/ROTEIRO_DEMO.md          # demonstração de 5 minutos
+├── docs/                         # MODELO_RELACIONAL, SPRINT_V, VIDEO_SPRINT_V, ENTREGA_SPRINT_V, ROTEIRO_DEMO, prints
+├── scripts/                      # verificação do fluxo no navegador
 ├── backend/
 │   ├── server.js                 # app Express (helmet, CORS, tratador global de erros); só escuta a porta se executado direto
 │   ├── config.js                 # recusa iniciar sem JWT_SECRET forte
 │   ├── db.js                     # SQLite, migrações idempotentes e views
-│   ├── seed.js, embeddings.js, Dockerfile
+│   ├── seed.js, demo.js, embeddings.js, Dockerfile
 │   ├── middleware/               # auth.js (JWT, perfil, exigirAdmin), erros.js, limiteLogin.js, limiteTaxa.js
-│   ├── routes/                   # auth, orgaos, achados, dashboard, ia
-│   ├── services/                 # ia.js, padroes.js, filtroIA.js, auditoria.js, semelhantes.js, validacao.js, dominio.js, tempo.js
+│   ├── routes/                   # auth, orgaos, achados, planos, dashboard, ia
+│   ├── services/                 # regras.js, consultas.js, relogio.js, ia.js, padroes.js, filtroIA.js, auditoria.js, semelhantes.js, validacao.js, dominio.js, tempo.js
 │   ├── memento/achado.js         # padrão Memento
 │   └── tests/                    # node:test + servidor Ollama falso
 └── frontend/
-    ├── login, cadastro, dashboard, orgaos, achados, relatorio (.html)
+    ├── login, cadastro, dashboard, orgaos, orgao, achados, relatorio (.html)
     ├── css/style.css
     └── js/                       # config.js (helpers) + um script por tela
 ```
 
 ## 11. Regras de negócio
+
+Os parâmetros ficam em um único objeto (`CONFIG`, em [backend/services/regras.js](backend/services/regras.js)). "Aberto" é o
+achado em **Em aberto** ou **Em análise**. As datas seguem o fuso America/Fortaleza.
+
+### Fluxo de status do achado
+
+```mermaid
+stateDiagram-v2
+    [*] --> EmAberto
+    EmAberto --> EmAnalise
+    EmAnalise --> EmAberto
+    EmAnalise --> Implementado : planos todos concluídos
+    EmAnalise --> Rejeitado : justificativa
+    Implementado --> EmAnalise : reabertura com motivo
+    Rejeitado --> EmAnalise : reabertura com motivo
+    state "Em aberto" as EmAberto
+    state "Em análise" as EmAnalise
+```
+
+- Transição fora do diagrama → **409**, informando para onde é possível ir.
+- Rejeitar e reabrir exigem motivo de **10 a 500 caracteres** (400 se faltar), gravado na auditoria.
+- **Implementado** exige todos os planos de ação concluídos (409). Um achado sem planos pode ser implementado.
+- Um achado novo começa em *Em aberto* ou *Em análise*.
+- O **desfazer** volta ao estado anterior sem passar pelas transições, mas é recusado se recriaria um *Implementado* com planos pendentes.
+
+### Prazo limite (SLA)
+
+| Severidade | Crítico | Alto | Médio | Baixo |
+|------------|---------|------|-------|-------|
+| Dias a partir da abertura | 15 | 30 | 60 | 90 |
+
+Se a severidade mudar, o prazo é recalculado **a partir da data de abertura**. Para achados abertos: *No prazo* (faltam mais
+de 7 dias), *Vence em até 7 dias* (de 0 a 7) e *Atrasado* (prazo passou).
+
+### Pontuação de risco (só achados abertos)
+
+```
+risco = peso × mínimo(2,0 ; 1 + 0,25 × outros achados abertos do mesmo órgão)
+peso: Crítico 8 · Alto 5 · Médio 3 · Baixo 1
+```
+
+Exemplo: um *Crítico* em um órgão com outros 3 achados abertos tem risco 8 × 1,75 = **14**.
+
+### Índice de conformidade do órgão (0 a 100)
+
+```
+índice = 100
+         − 2 × soma dos pesos dos achados abertos
+         − 5 × achados abertos atrasados
+         − 10, se houver 3 ou mais achados não rejeitados (reincidência)
+         + mínimo(20 ; 2 × achados implementados)
+limitado ao intervalo de 0 a 100
+```
+
+**Baixo risco** ≥ 75 · **Médio risco** de 50 a 74 · **Alto risco** < 50. O ranking vai do maior para o menor índice. O cálculo
+é feito em SQL e JavaScript, sem IA.
+
+### Planos de ação
+
+- Responsável e prazo obrigatórios; o prazo não pode ser anterior à criação do plano.
+- *Vencido*: prazo passou e o plano não está *Concluído*.
+- Progresso do achado = planos concluídos ÷ planos. Com 100%, a tela **sugere** avançar o status; nada muda sozinho.
+- Planos de um achado *Implementado* ou *Rejeitado* ficam somente leitura (409) até a reabertura.
+
+### Indicadores do dashboard
+
+- **Taxa de resolução** = implementados ÷ (total − rejeitados).
+- **Tempo médio de resolução** = média de dias entre a abertura e a marcação como *Implementado*.
+- **Por mês:** achados abertos (criados) e resolvidos (implementados) em cada mês.
+
+### Prazo sugerido por IA
+
+O modelo recebe o título, a severidade e a descrição do plano e responde `{"dias": n}`. O sistema só aceita um inteiro entre
+1 e o SLA da severidade; caso contrário usa o próprio SLA. A tela sempre mostra o aviso de revisão.
 
 ### Limites de entrada (validação central — `backend/services/validacao.js`)
 
@@ -409,10 +513,12 @@ respondem 404 em JSON. O servidor **não inicia sem `JWT_SECRET`**.
 - Os limites de taxa ficam **em memória**: reiniciam com o servidor e não são compartilhados entre instâncias; atrás de um proxy reverso é preciso configurar `trust proxy` (senão todos os usuários aparecem com o IP do proxy).
 - O token JWT fica no `localStorage` e não há *refresh token* nem revogação no "Sair": a sessão expira em 2 h.
 - O cadastro por convite é um código único compartilhado; não há aprovação individual nem gestão de usuários pela interface. Qualquer usuário autenticado **lê** todos os achados e a auditoria.
-- Dois perfis apenas (admin/auditor). A auditoria cobre apenas achados (não órgãos nem usuários); achados criados pelo seed não têm registro de criação.
+- Dois perfis apenas (admin/auditor). A auditoria cobre achados, planos de ação e órgãos (não usuários).
+- O SLA conta dias corridos (não dias úteis), e os parâmetros das regras são alterados no código, não pela interface. A data de resolução de achados implementados antes desta versão foi estimada pela última alteração.
+- As regras de transição valem para a API; mudanças feitas direto no banco não passam por elas.
 - Não há política de retenção nem exclusão/anonimização de usuários (direitos do titular — LGPD).
 - A trava de conflito de edição depende de o cliente enviar `versao` (o frontend envia); a API aceita `PUT` sem ela. O *desfazer* não tem *refazer*, e achados excluídos não podem ser restaurados.
-- Não há testes automatizados de interface (E2E); as telas foram verificadas manualmente (e com Playwright/Chromium nas auditorias). O relatório depende de a análise de padrões ter sido gerada na mesma sessão do navegador.
+- Os testes de interface (`scripts/verificacao-sprint5.js`, Playwright/Chromium) são executados manualmente e não fazem parte do CI. O relatório depende de a análise de padrões ter sido gerada na mesma sessão do navegador.
 - SQLite em arquivo único (uma instância); `node:sqlite` ainda é marcado como experimental pelo Node. Não há HTTPS embutido (use um proxy reverso em produção).
 - O frontend estático não define cabeçalhos de segurança (CSP/X-Frame-Options); configure-os no servidor web que o publicar.
 - Abrir os HTML direto do disco (`file://`) não funciona por causa do CORS restrito: sirva a pasta `frontend/`.

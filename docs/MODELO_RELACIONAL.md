@@ -235,3 +235,9 @@ Datas e horas são texto em UTC (`AAAA-MM-DD HH:MM:SS`); datas de calendário (p
   `idx_planos_status_prazo` e `idx_auditoria_entidade`.
 - Um `saac.db` antigo é atualizado ao iniciar o servidor: as colunas novas são acrescentadas, `prazo_limite` é preenchido
   pela data de abertura e severidade, e `resolvido_em` dos achados já implementados recebe a data da última alteração.
+
+## Regras derivadas (não são colunas)
+
+A pontuação de risco, o indicador de prazo, o progresso dos planos e o índice de conformidade dos órgãos são calculados
+na consulta ([backend/services/consultas.js](../backend/services/consultas.js)) para nunca ficarem desatualizados. As
+fórmulas estão no [README](../README.md#11-regras-de-negócio).

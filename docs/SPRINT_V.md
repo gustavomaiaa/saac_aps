@@ -117,6 +117,9 @@ Os testes ficam em `backend/tests/` e rodam no CI (`npm test`). O ID do critéri
 | F1.CA4 | `aceitacao-sprint5.test.js`: exclusão: livre sem achados, 409 com achado ativo, lógica com achados excluídos |
 | F1.CA5 | `aceitacao-sprint5.test.js`: só o admin altera órgãos; auditor 403, sem login 401, leitura liberada |
 | F1.CA6 | `aceitacao-sprint5.test.js`: criar, editar e excluir órgão ficam na auditoria |
+| F1.CA7 | `regras-orgaos-planos.test.js`: índice de conformidade com dados conhecidos: abertos, atrasos, reincidência e bônus |
+| F1.CA8 | `regras-orgaos-planos.test.js`: o índice fica entre 0 e 100 e define a classe de risco |
+| F1.CA9 | `regras-orgaos-planos.test.js`: ranking e detalhe do órgão com achados abertos por risco e linha do tempo |
 | F2.CA1 | `aceitacao-sprint5.test.js`: cadastrar achado nasce "Em aberto"; dados inválidos recebem 400 |
 | F2.CA2 | `aceitacao-sprint5.test.js`: achado exige órgão existente (API e chave estrangeira) |
 | F2.CA3 | `aceitacao-sprint5.test.js`: filtros por órgão, severidade e status, busca, paginação e consulta |
@@ -124,6 +127,15 @@ Os testes ficam em `backend/tests/` e rodam no CI (`npm test`). O ID do critéri
 | F2.CA5 | `aceitacao-sprint5.test.js`: exclusão lógica: some das listas e o registro é preservado |
 | F2.CA6 | `aceitacao-sprint5.test.js`: só o autor ou o admin editam e excluem |
 | F2.CA7 | `aceitacao-sprint5.test.js`: auditoria das ações e desfazer a última edição |
+| F2.CA8 | `regras-achados.test.js`: só as transições previstas são aceitas; as demais recebem 409 com a lista do que é permitido |
+| F2.CA9 | `regras-achados.test.js`: achado novo não nasce encerrado |
+| F2.CA10 | `regras-achados.test.js`: rejeitar e reabrir exigem motivo de 10 a 500 caracteres, que fica na auditoria |
+| F2.CA11 | `regras-achados.test.js`: Implementado só com todos os planos concluídos (sem planos é permitido) |
+| F2.CA12 | `regras-achados.test.js`: desfazer continua funcionando com a máquina de estados e restaura a data de resolução |
+| F2.CA13 | `regras-achados.test.js`: prazo limite por severidade (15, 30, 60 e 90 dias), recalculado se a severidade mudar |
+| F2.CA14 | `regras-achados.test.js`: indicador de prazo nas fronteiras de 7 dias e atraso, com filtro de atrasados |
+| F2.CA15 | `regras-achados.test.js`: pontuação de risco: peso da severidade vezes o agravante de outros achados abertos, com teto 2,0 |
+| F2.CA16 | `regras-dashboard.test.js`: dashboard: atrasados, taxa de resolução, tempo médio, planos vencidos e abertos x resolvidos por mês |
 | F3.CA1 | `aceitacao-sprint5.test.js`: criar plano com campos obrigatórios; nasce "Pendente" |
 | F3.CA2 | `aceitacao-sprint5.test.js`: não existe plano sem achado (404 na API e FK no banco) |
 | F3.CA3 | `aceitacao-sprint5.test.js`: listar os planos do achado e consultar um plano |
@@ -132,3 +144,8 @@ Os testes ficam em `backend/tests/` e rodam no CI (`npm test`). O ID do critéri
 | F3.CA6 | `aceitacao-sprint5.test.js`: só o autor do achado ou o admin alteram os planos |
 | F3.CA7 | `aceitacao-sprint5.test.js`: ações nos planos aparecem na auditoria do achado |
 | F3.CA8 | `aceitacao-sprint5.test.js`: entradas inválidas recebem 400 |
+| F3.CA9 | `regras-orgaos-planos.test.js`: o prazo do plano não pode ser anterior à criação do plano |
+| F3.CA10 | `regras-orgaos-planos.test.js`: plano vencido é destacado; concluído nunca vence |
+| F3.CA11 | `regras-orgaos-planos.test.js`: progresso do achado na lista e no detalhe, e sugestão (sem forçar) de Implementado |
+| F3.CA12 | `regras-orgaos-planos.test.js`: achado encerrado precisa ser reaberto para mudar os planos |
+| F3.CA13 | `regras-orgaos-planos.test.js`: a IA sugere o prazo, mas o código só aceita o que cabe no SLA, sempre com aviso |
