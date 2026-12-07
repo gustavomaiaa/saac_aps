@@ -81,3 +81,33 @@ texto editável antes de salvar.
 
 **Tela:** aba **Planos de ação** no detalhe do achado (`frontend/achados.html` + `frontend/js/planos.js`) e botão
 **Salvar como plano de ação** ao aceitar a recomendação da IA.
+
+---
+
+## Rastreabilidade: critério → teste
+
+Os testes ficam em `backend/tests/` e rodam no CI (`npm test`). O ID do critério é o início do nome do teste.
+
+| Critério | Teste automatizado |
+|----------|--------------------|
+| F1.CA1 | `aceitacao-sprint5.test.js`: cadastrar órgão com nome e tipo válidos; inválidos recebem 400 |
+| F1.CA2 | `aceitacao-sprint5.test.js`: listar com a quantidade de achados ativos e consultar um órgão |
+| F1.CA3 | `aceitacao-sprint5.test.js`: editar nome e tipo |
+| F1.CA4 | `aceitacao-sprint5.test.js`: exclusão: livre sem achados, 409 com achado ativo, lógica com achados excluídos |
+| F1.CA5 | `aceitacao-sprint5.test.js`: só o admin altera órgãos; auditor 403, sem login 401, leitura liberada |
+| F1.CA6 | `aceitacao-sprint5.test.js`: criar, editar e excluir órgão ficam na auditoria |
+| F2.CA1 | `aceitacao-sprint5.test.js`: cadastrar achado nasce "Em aberto"; dados inválidos recebem 400 |
+| F2.CA2 | `aceitacao-sprint5.test.js`: achado exige órgão existente (API e chave estrangeira) |
+| F2.CA3 | `aceitacao-sprint5.test.js`: filtros por órgão, severidade e status, busca, paginação e consulta |
+| F2.CA4 | `aceitacao-sprint5.test.js`: editar achado; versão antiga recebe 409 |
+| F2.CA5 | `aceitacao-sprint5.test.js`: exclusão lógica: some das listas e o registro é preservado |
+| F2.CA6 | `aceitacao-sprint5.test.js`: só o autor ou o admin editam e excluem |
+| F2.CA7 | `aceitacao-sprint5.test.js`: auditoria das ações e desfazer a última edição |
+| F3.CA1 | `aceitacao-sprint5.test.js`: criar plano com campos obrigatórios; nasce "Pendente" |
+| F3.CA2 | `aceitacao-sprint5.test.js`: não existe plano sem achado (404 na API e FK no banco) |
+| F3.CA3 | `aceitacao-sprint5.test.js`: listar os planos do achado e consultar um plano |
+| F3.CA4 | `aceitacao-sprint5.test.js`: editar plano; versão antiga recebe 409 |
+| F3.CA5 | `aceitacao-sprint5.test.js`: exclusão lógica do plano |
+| F3.CA6 | `aceitacao-sprint5.test.js`: só o autor do achado ou o admin alteram os planos |
+| F3.CA7 | `aceitacao-sprint5.test.js`: ações nos planos aparecem na auditoria do achado |
+| F3.CA8 | `aceitacao-sprint5.test.js`: entradas inválidas recebem 400 |
