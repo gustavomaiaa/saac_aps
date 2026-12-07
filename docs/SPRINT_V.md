@@ -1,0 +1,83 @@
+# Sprint V — Funcionalidade de Negócio
+
+## Sprint Goal
+
+Entregar três funcionalidades de negócio completas — **Órgãos**, **Achados** e **Planos de ação** —, com tela, API e
+banco de dados, relacionadas entre si, para que o auditor registre um problema, planeje a correção e acompanhe o
+resultado com rastreabilidade.
+
+Modelo de dados: [MODELO_RELACIONAL.md](MODELO_RELACIONAL.md). Relação: `orgaos 1—N achados 1—N planos_acao`.
+
+---
+
+## F1 — Gestão de Órgãos
+
+**User story:** Como **administrador**, quero **cadastrar e manter os órgãos auditados**, para **que cada achado seja
+registrado contra uma entidade correta e atualizada**.
+
+**Critérios de aceite**
+
+- **F1.CA1** — Cadastrar um órgão com nome (3 a 150 caracteres) e tipo válido; dados inválidos são recusados (400).
+- **F1.CA2** — Listar os órgãos com a quantidade de achados ativos de cada um e consultar um órgão.
+- **F1.CA3** — Editar o nome e o tipo de um órgão.
+- **F1.CA4** — Excluir um órgão sem achados; com achado ativo a exclusão é bloqueada (409); com achados apenas excluídos, a remoção é lógica.
+- **F1.CA5** — Só o administrador cria, edita e exclui (auditor recebe 403, sem login 401); qualquer usuário logado consulta.
+- **F1.CA6** — Criação, edição e exclusão ficam registradas na trilha de auditoria.
+
+**Regras de negócio:** nome e tipo obrigatórios; tipos permitidos: Prefeitura, Secretaria, Autarquia, Câmara Municipal e
+Fundação; não se apaga um órgão que ainda tem achados ativos.
+
+**Endpoints:** `POST /api/orgaos` · `GET /api/orgaos` · `GET /api/orgaos/:id` · `PUT /api/orgaos/:id` · `DELETE /api/orgaos/:id`
+
+**Tela:** `frontend/orgaos.html` (lista, formulário de cadastro/edição e confirmação de exclusão).
+
+---
+
+## F2 — Gestão de Achados
+
+**User story:** Como **auditor**, quero **registrar e acompanhar os achados de cada órgão**, para **tratar as não
+conformidades com rastreabilidade**.
+
+**Critérios de aceite**
+
+- **F2.CA1** — Cadastrar um achado com título, descrição, severidade e órgão; o status inicial é "Em aberto"; dados inválidos são recusados (400).
+- **F2.CA2** — Um achado só existe ligado a um órgão existente (400 na API e chave estrangeira no banco).
+- **F2.CA3** — Listar com filtros por órgão, severidade e status, busca textual e paginação, e consultar um achado.
+- **F2.CA4** — Editar um achado; se outra pessoa editou antes, a versão antiga é recusada (409).
+- **F2.CA5** — Excluir é lógico: o achado some das listas, mas o registro é preservado.
+- **F2.CA6** — Só o autor do achado ou um administrador edita e exclui (403 para os demais).
+- **F2.CA7** — Criar, editar e excluir ficam na auditoria, e a última edição pode ser desfeita.
+
+**Regras de negócio:** severidades Crítico, Alto, Médio e Baixo; status Em aberto, Em análise, Implementado e Rejeitado;
+histórico de versões pelo padrão Memento; a IA local apenas sugere.
+
+**Endpoints:** `POST/GET /api/achados` · `GET/PUT/DELETE /api/achados/:id` · `GET /api/achados/:id/auditoria` ·
+`GET /api/achados/:id/historico` · `POST /api/achados/:id/desfazer` · `GET /api/achados/exportar.csv`
+
+**Tela:** `frontend/achados.html` (lista com filtros e paginação; detalhe com as abas Dados, Planos de ação e Histórico de auditoria).
+
+---
+
+## F3 — Planos de ação
+
+**User story:** Como **auditor**, quero **cadastrar planos de ação com responsável e prazo para cada achado**, para
+**acompanhar a correção até o fim**.
+
+**Critérios de aceite**
+
+- **F3.CA1** — Criar um plano ligado a um achado, com descrição, responsável e prazo obrigatórios; o status inicial é "Pendente".
+- **F3.CA2** — Não existe plano sem achado: achado inexistente ou excluído responde 404, e o banco impede registros órfãos.
+- **F3.CA3** — Listar os planos de um achado e consultar um plano.
+- **F3.CA4** — Editar descrição, responsável, prazo e status; versão antiga é recusada (409).
+- **F3.CA5** — Excluir é lógico: o plano some da lista, mas o registro é preservado.
+- **F3.CA6** — Só o autor do achado ou um administrador altera os planos (403 para os demais).
+- **F3.CA7** — Criar, editar e excluir planos aparece na trilha de auditoria do achado.
+- **F3.CA8** — Entradas inválidas (descrição curta, data inexistente, status desconhecido) são recusadas (400).
+
+**Regras de negócio:** status Pendente, Em andamento e Concluído; a recomendação aceita da IA pode virar plano, com o
+texto editável antes de salvar.
+
+**Endpoints:** `GET/POST /api/achados/:id/planos` · `GET/PUT/DELETE /api/planos/:id`
+
+**Tela:** aba **Planos de ação** no detalhe do achado (`frontend/achados.html` + `frontend/js/planos.js`) e botão
+**Salvar como plano de ação** ao aceitar a recomendação da IA.
