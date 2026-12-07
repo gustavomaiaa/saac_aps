@@ -193,6 +193,21 @@ db.exec(`
 `);
 db.exec('CREATE INDEX IF NOT EXISTS idx_planos_achado ON planos_acao (achado_id, excluido);');
 
+// --- Integridade dos enums das tabelas antigas ---
+// O SQLite não permite acrescentar CHECK a uma tabela existente; gatilhos fazem o mesmo papel sem recriá-la
+// (valem para inserções e alterações; dados já gravados não são tocados). Recriados para acompanhar o domínio.
+const { SEVERIDADES, STATUS, TIPOS_ORGAO, PERFIS } = require('./services/dominio');
+[['achados', 'severidade', SEVERIDADES], ['achados', 'status', STATUS], ['orgaos', 'tipo', TIPOS_ORGAO], ['usuarios', 'perfil', PERFIS]]
+  .forEach(([tabela, coluna, valores]) => {
+    const lista = valores.map((valor) => `'${valor}'`).join(', ');
+    [['ins', 'INSERT'], ['upd', `UPDATE OF ${coluna}`]].forEach(([sufixo, operacao]) => {
+      const nome = `trg_${tabela}_${coluna}_${sufixo}`;
+      db.exec(`DROP TRIGGER IF EXISTS ${nome};`);
+      db.exec(`CREATE TRIGGER ${nome} BEFORE ${operacao} ON ${tabela} WHEN NEW.${coluna} NOT IN (${lista})
+               BEGIN SELECT RAISE(ABORT, 'CHECK constraint failed: ${tabela}.${coluna}'); END;`);
+    });
+  });
+
 // --- Sprint V: views usadas pelo dashboard e pelas listagens ---
 // Recriadas a cada inicializacao (nao guardam dados, entao e seguro e idempotente).
 db.exec('DROP VIEW IF EXISTS vw_achados_detalhados;');

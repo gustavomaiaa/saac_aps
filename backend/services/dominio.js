@@ -5,4 +5,6 @@ const TIPOS_ORGAO = ['Prefeitura', 'Secretaria', 'Autarquia', 'Câmara Municipal
 const AREAS = ['Educação', 'Saúde', 'Obras', 'Finanças', 'Administração', 'Compliance', 'Outra'];
 const STATUS_PLANO = ['Pendente', 'Em andamento', 'Concluído'];
 
-module.exports = { SEVERIDADES, STATUS, TIPOS_ORGAO, AREAS, STATUS_PLANO };
+const PERFIS = ['admin', 'auditor'];
+
+module.exports = { SEVERIDADES, STATUS, TIPOS_ORGAO, AREAS, STATUS_PLANO, PERFIS };
