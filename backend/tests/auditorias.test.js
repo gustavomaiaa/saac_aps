@@ -81,6 +81,14 @@ test('listar: filtros por órgão, responsável, status e busca sem acento; pagi
   assert.ok(pag.corpo.paginas >= 2);
 });
 
+test('responsáveis: lista usuários só com id, nome e área (sem e-mail)', async () => {
+  const r = await h.req('GET', '/auditorias/responsaveis', { token: ana.token });
+  assert.strictEqual(r.status, 200);
+  assert.ok(r.corpo.dados.some((u) => u.nome === 'Ana Auditora'));
+  assert.deepStrictEqual(Object.keys(r.corpo.dados[0]).sort(), ['area', 'id', 'nome']);
+  assert.strictEqual((await h.req('GET', '/auditorias/responsaveis')).status, 401);
+});
+
 test('detalhe: 404 para id inexistente e 400 para id inválido', async () => {
   assert.strictEqual((await h.req('GET', '/auditorias/999999', { token: ana.token })).status, 404);
   assert.strictEqual((await h.req('GET', '/auditorias/abc', { token: ana.token })).status, 400);

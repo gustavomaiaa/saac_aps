@@ -1,5 +1,5 @@
 // seed.js — dados de demonstração (npm run seed)
-// Cria 1 usuário admin, 4 órgãos, 12 achados e planos de ação, com datas relativas a hoje para que a demonstração
+// Cria 1 usuário admin, 4 órgãos, 12 achados, planos de ação e 3 auditorias (Em execução, Concluída e Planejada), com datas relativas a hoje para que a demonstração
 // sempre tenha achado atrasado, perto do vencimento, planos parciais e um órgão em cada classe de risco.
 // Pode ser executado mais de uma vez: se o usuário de demonstração já existir, nada é duplicado.
 require('dotenv').config();
@@ -66,6 +66,15 @@ const achadosDemo = [
   [3, 'Verbas indenizatórias sem prestação de contas', 'Verbas pagas a parlamentares sem a respectiva prestação de contas.', 'Alto', 'Em aberto', null, 45],
 ];
 
+// Auditorias: [órgão, título, escopo, início (há N dias), fim (há N dias), estado, índices dos achados vinculados]
+// Todas com achados do mesmo órgão; a concluída não tem Crítico "Em aberto" sem plano. A "Em execução" ainda tem um
+// Crítico sem plano, então a demonstração mostra o bloqueio da conclusão.
+const auditoriasDemo = [
+  [0, 'Auditoria de contratos e licitações 2025', 'Licitações, contratos e pagamentos da Prefeitura no exercício de 2025.', 120, 10, 'Em execução', [0, 1, 2, 3, 4]],
+  [1, 'Auditoria da gestão de medicamentos', 'Estoque, validade e escalas de plantão da Secretaria de Saúde.', 90, 15, 'Concluída', [5, 6, 7, 8]],
+  [2, 'Auditoria de manutenção e cobrança 2026', 'Manutenção da rede e cobrança de débitos da Autarquia (planejada para o próximo trimestre).', -10, -70, 'Planejada', [9]],
+];
+
 db.exec('BEGIN');
 try {
   const usuario = db.prepare(
@@ -108,13 +117,38 @@ try {
       auditar({ acao: 'editar', entidadeId: achadoId, antes: estado, depois: { ...estado, status }, motivo: extra.motivo }, mudouEm);
     }
   });
+  // Auditorias (Sprint VI) com os achados já criados (os índices seguem a ordem de achadosDemo)
+  const idsAchados = db.prepare('SELECT id FROM achados ORDER BY id').all().map((r) => r.id);
+  auditoriasDemo.forEach(([indice, titulo, escopo, inicio, fim, estado, vinculados]) => {
+    const dadosAud = { orgao_id: idsOrgaos[indice], titulo, escopo, periodo_inicio: em(-inicio), periodo_fim: em(-fim), responsavel_id: usuarioId };
+    const criadaHa = Math.max(inicio, 1);
+    const audId = Number(db.prepare(
+      `INSERT INTO auditorias (orgao_id, titulo, escopo, periodo_inicio, periodo_fim, responsavel_id, status, criado_em)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(dadosAud.orgao_id, titulo, escopo, dadosAud.periodo_inicio, dadosAud.periodo_fim, usuarioId, estado, ha(criadaHa)).lastInsertRowid);
+    auditar({ acao: 'criar', entidade: 'auditoria', entidadeId: audId, depois: auditoria.estadoAuditoria({ ...dadosAud, status: 'Planejada' }) }, ha(criadaHa));
+    vinculados.forEach((i) => {
+      db.prepare('UPDATE achados SET auditoria_id = ? WHERE id = ?').run(audId, idsAchados[i]);
+      auditoria.registrarVinculo({ usuarioId, auditoriaId: audId, achadoId: idsAchados[i], de: null, para: audId });
+      db.prepare('UPDATE auditoria SET criado_em = ? WHERE id IN (SELECT id FROM auditoria ORDER BY id DESC LIMIT 2)').run(ha(Math.max(criadaHa - 2, 0)));
+    });
+    const caminho = { 'Em execução': ['Em execução'], 'Concluída': ['Em execução', 'Concluída'], 'Planejada': [] }[estado];
+    let anterior = 'Planejada';
+    caminho.forEach((para, passo) => {
+      auditar({
+        acao: 'editar', entidade: 'auditoria', entidadeId: audId,
+        antes: auditoria.estadoAuditoria({ ...dadosAud, status: anterior }), depois: auditoria.estadoAuditoria({ ...dadosAud, status: para }),
+      }, ha(Math.max(criadaHa - 3 - passo * 20, 0)));
+      anterior = para;
+    });
+  });
   db.exec('COMMIT');
 } catch (erro) {
   db.exec('ROLLBACK');
   throw erro;
 }
 
-console.log('✅ Dados de demonstração criados: 1 usuário admin, 4 órgãos, 12 achados e planos de ação.');
+console.log('✅ Dados de demonstração criados: 1 usuário admin, 4 órgãos, 12 achados, planos de ação e 3 auditorias.');
 console.log(`   Login: ${EMAIL_DEMO}  |  Senha: ${SENHA_DEMO}`);
 
 // Embeddings para "achados semelhantes" (opcional: exige Ollama + nomic-embed-text)

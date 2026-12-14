@@ -101,6 +101,16 @@ router.get('/', (req, res) => {
   }
 });
 
+// Usuários que podem responder por uma auditoria (só nome e área: sem e-mail nem perfil)
+router.get('/responsaveis', (req, res) => {
+  try {
+    const dados = db.prepare('SELECT id, nome, area FROM usuarios ORDER BY nome COLLATE NOCASE').all();
+    return res.status(200).json({ sucesso: true, dados });
+  } catch (erro) {
+    return tratarErro(res, erro, 'Erro ao listar responsáveis', 'Erro interno ao listar responsáveis.');
+  }
+});
+
 router.get('/:id', (req, res) => {
   try {
     const a = detalhar(v.idParam(req.params.id), req.usuario.perfil);

@@ -50,9 +50,14 @@ function usuarioLogado() {
 
 // Menu de navegacao padrao (com botao Sair) usado em todas as telas
 function montarMenu(ativo) {
-  const itens = [['dashboard.html', 'Dashboard'], ['orgaos.html', 'Órgãos'], ['achados.html', 'Achados'], ['relatorio.html', 'Relatório']];
+  const itens = [['dashboard.html', 'Dashboard'], ['orgaos.html', 'Órgãos'], ['auditorias.html', 'Auditorias'], ['achados.html', 'Achados'], ['relatorio.html', 'Relatório']];
   const links = itens.map(([href, nome]) => `<a href="${href}"${ativo === href ? ' class="ativo"' : ''}>${nome}</a>`).join('');
   return `${links}<a href="#" onclick="logout(); return false;">Sair</a>`;
+}
+
+// Classe do selo de estado de uma auditoria (Sprint VI)
+function classeStatusAuditoria(status) {
+  return { 'Planejada': 'badge-aud-planejada', 'Em execução': 'badge-aud-execucao', 'Concluída': 'badge-aud-concluida', 'Cancelada': 'badge-aud-cancelada' }[status] || 'badge-status';
 }
 
 // --- Horários: o servidor guarda e devolve UTC; as telas exibem em America/Fortaleza (UTC-3) ---

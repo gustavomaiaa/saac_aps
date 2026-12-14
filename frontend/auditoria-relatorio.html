@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAAC - Relatório da auditoria</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    .rel-tabela td, .rel-tabela th { font-size: 12.5px; vertical-align: top; }
+    .rel-cabecalho-impressao { display: none; }
+    @media print {
+      @page { size: A4 portrait; margin: 14mm; }
+      body { background: #fff; }
+      header.topo, .nao-imprimir { display: none !important; }
+      .rel-cabecalho-impressao { display: block; margin-bottom: 12px; }
+      main.conteudo { max-width: none; padding: 0; }
+      .painel, .tabela-wrapper { box-shadow: none; border: 1px solid #d1d5db; break-inside: avoid; }
+      .tabela-wrapper { overflow: visible; }
+      table { min-width: 0; }
+      thead { display: table-header-group; background: #fff; color: #000; border-bottom: 2px solid #000; }
+      tr { break-inside: avoid; }
+      .badge { color: #000; background: #fff !important; border: 1px solid #6b7280; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <div class="icone">🔐</div>
+      <div><h1>SAAC</h1><p>Sistema de Achados de Auditoria e Conformidade</p></div>
+    </div>
+    <nav class="menu" id="menu"></nav>
+  </header>
+
+  <main class="conteudo">
+    <div class="cabecalho-pagina nao-imprimir">
+      <div><h2>Relatório da auditoria</h2><p>Versão para impressão. Os números vêm do banco de dados.</p></div>
+      <div class="grupo-botoes">
+        <a class="btn btn-secundario" id="btn-voltar" href="auditorias.html">Voltar</a>
+        <button class="btn btn-principal" id="btn-imprimir">Imprimir / salvar em PDF</button>
+      </div>
+    </div>
+    <div class="alerta" id="alerta-rel"></div>
+    <div id="relatorio" style="display:none;">
+      <div class="rel-cabecalho-impressao"><h1>SAAC — Relatório de auditoria</h1><p id="rel-gerado"></p></div>
+      <section class="painel">
+        <h3 id="rel-titulo"></h3>
+        <div class="ficha-auditoria" id="rel-ficha"></div>
+      </section>
+      <section class="painel">
+        <h3>Indicadores</h3>
+        <div class="cards-totais" id="rel-cards"></div>
+      </section>
+      <section class="painel">
+        <h3>Achados</h3>
+        <div class="tabela-wrapper">
+          <table class="rel-tabela">
+            <thead><tr><th>Título</th><th>Severidade</th><th>Status</th><th>Prazo limite</th><th>Risco</th><th>Planos</th></tr></thead>
+            <tbody id="rel-achados"></tbody>
+          </table>
+          <div class="vazio" id="rel-vazio" style="display:none;">Nenhum achado vinculado.</div>
+        </div>
+      </section>
+      <p class="rodape-ia" id="rel-rodape"></p>
+    </div>
+  </main>
+  <script src="js/config.js"></script>
+  <script src="js/auditoria-relatorio.js"></script>
+</body>
+</html>

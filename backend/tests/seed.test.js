@@ -17,6 +17,11 @@ test('seed cria 1 admin, 4 órgãos e 12 achados (e é idempotente)', () => {
     assert.strictEqual(db.prepare("SELECT perfil FROM usuarios").get().perfil, 'admin');
     assert.strictEqual(db.prepare('SELECT COUNT(*) n FROM orgaos').get().n, 4);
     assert.strictEqual(db.prepare('SELECT COUNT(*) n FROM achados').get().n, 12);
+    // Sprint VI: 3 auditorias em estados diferentes, cada uma com achados do próprio órgão
+    assert.deepStrictEqual(db.prepare('SELECT status FROM auditorias ORDER BY id').all().map((a) => a.status), ['Em execução', 'Concluída', 'Planejada']);
+    assert.strictEqual(db.prepare('SELECT COUNT(*) n FROM achados WHERE auditoria_id IS NOT NULL').get().n, 10);
+    assert.strictEqual(db.prepare('SELECT COUNT(*) n FROM achados a JOIN auditorias u ON u.id = a.auditoria_id WHERE a.orgao_id <> u.orgao_id').get().n, 0);
+    assert.strictEqual(db.prepare("SELECT COUNT(*) n FROM auditoria WHERE entidade = 'auditoria'").get().n >= 6, true);
     assert.ok(db.prepare('SELECT COUNT(*) n FROM vw_resumo_orgaos WHERE total_achados >= 3').get().n >= 2, 'há órgãos reincidentes');
     db.close();
   } finally {

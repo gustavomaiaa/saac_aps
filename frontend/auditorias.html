@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAAC - Auditorias</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <div class="icone">🔐</div>
+      <div><h1>SAAC</h1><p>Sistema de Achados de Auditoria e Conformidade</p></div>
+    </div>
+    <nav class="menu" id="menu"></nav>
+  </header>
+
+  <main class="conteudo conteudo-largo">
+    <div class="cabecalho-pagina">
+      <div>
+        <h2>Auditorias</h2>
+        <p>Programas de auditoria de um órgão: reúnem os achados apurados em um período, com estado e indicadores próprios.</p>
+      </div>
+      <button class="btn btn-principal" id="btn-nova-auditoria">+ Nova Auditoria</button>
+    </div>
+
+    <div class="filtros">
+      <div class="campo campo-busca"><label for="filtro-busca">Buscar</label><input type="search" id="filtro-busca" maxlength="100" placeholder="Título ou escopo..." /></div>
+      <div class="campo"><label for="filtro-orgao">Órgão</label><select id="filtro-orgao"><option value="">Todos</option></select></div>
+      <div class="campo"><label for="filtro-responsavel">Responsável</label><select id="filtro-responsavel"><option value="">Todos</option></select></div>
+      <div class="campo">
+        <label for="filtro-status">Estado</label>
+        <select id="filtro-status">
+          <option value="">Todos</option><option>Planejada</option><option>Em execução</option><option>Concluída</option><option>Cancelada</option>
+        </select>
+      </div>
+      <button class="btn btn-secundario" id="btn-filtrar">Filtrar</button>
+      <button class="btn btn-secundario" id="btn-limpar-filtro">Limpar</button>
+    </div>
+
+    <div class="tabela-wrapper">
+      <table>
+        <thead><tr><th>Auditoria</th><th>Órgão</th><th>Período</th><th>Responsável</th><th>Estado</th><th>Achados</th><th>Ações</th></tr></thead>
+        <tbody id="tbody-auditorias"></tbody>
+      </table>
+      <div class="vazio" id="carregando-auditorias">Carregando auditorias...</div>
+      <div class="vazio" id="vazio-auditorias" style="display:none;">Nenhuma auditoria encontrada.</div>
+      <div class="paginacao" id="paginacao" style="display:none;">
+        <button class="btn btn-secundario btn-pequeno" id="btn-anterior">Anterior</button>
+        <span id="info-pagina"></span>
+        <button class="btn btn-secundario btn-pequeno" id="btn-proxima">Próxima</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="overlay" id="overlay-form">
+    <div class="modal">
+      <h3 id="form-titulo">Nova Auditoria</h3>
+      <form id="form-auditoria" novalidate>
+        <input type="hidden" id="auditoria-id" />
+        <input type="hidden" id="auditoria-versao" />
+        <label class="campo-label" for="auditoria-titulo">Título</label>
+        <input type="text" id="auditoria-titulo" maxlength="200" placeholder="Ex: Auditoria de contratos de obras 2025" />
+        <div class="campo-erro" id="erro-titulo"></div>
+        <label class="campo-label" for="auditoria-escopo">Escopo</label>
+        <textarea id="auditoria-escopo" maxlength="2000" placeholder="O que será examinado nesta auditoria..."></textarea>
+        <div class="campo-erro" id="erro-escopo"></div>
+        <div class="grade-2">
+          <div>
+            <label class="campo-label" for="auditoria-inicio">Início do período</label>
+            <input type="date" id="auditoria-inicio" />
+            <div class="campo-erro" id="erro-inicio"></div>
+          </div>
+          <div>
+            <label class="campo-label" for="auditoria-fim">Fim do período</label>
+            <input type="date" id="auditoria-fim" />
+            <div class="campo-erro" id="erro-fim"></div>
+          </div>
+        </div>
+        <label class="campo-label" for="auditoria-orgao">Órgão auditado</label>
+        <select id="auditoria-orgao"><option value="">Selecione...</option></select>
+        <div class="campo-erro" id="erro-orgao"></div>
+        <label class="campo-label" for="auditoria-responsavel">Responsável</label>
+        <select id="auditoria-responsavel"><option value="">Selecione...</option></select>
+        <div class="campo-erro" id="erro-responsavel"></div>
+        <div class="alerta" id="alerta-form"></div>
+        <div class="modal-acoes">
+          <button type="button" class="btn btn-secundario" id="btn-cancelar-form">Cancelar</button>
+          <button type="submit" class="btn btn-principal" id="btn-salvar-auditoria">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay-excluir">
+    <div class="modal modal-confirmacao">
+      <h3>Excluir auditoria</h3>
+      <p>Tem certeza que deseja excluir <b id="titulo-excluir"></b>?</p>
+      <p class="aviso">Os achados vinculados <b>não</b> são excluídos: apenas deixam de pertencer à auditoria. O registro da auditoria é preservado (exclusão lógica).</p>
+      <div class="alerta" id="alerta-excluir"></div>
+      <div class="modal-acoes">
+        <button type="button" class="btn btn-secundario" id="btn-cancelar-excluir">Cancelar</button>
+        <button type="button" class="btn btn-perigo" id="btn-confirmar-excluir">Excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/auditorias.js"></script>
+</body>
+</html>

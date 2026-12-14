@@ -42,6 +42,7 @@
           <option value="">Todos</option><option>Em aberto</option><option>Em análise</option><option>Implementado</option><option>Rejeitado</option>
         </select>
       </div>
+      <div class="campo"><label for="filtro-auditoria">Auditoria</label><select id="filtro-auditoria"><option value="">Todas</option><option value="sem">Sem auditoria</option></select></div>
       <div class="campo">
         <label for="filtro-ordem">Ordenar</label>
         <select id="filtro-ordem"><option value="">Mais recentes</option><option value="risco">Maior risco primeiro</option></select>
@@ -53,7 +54,7 @@
 
     <div class="tabela-wrapper">
       <table>
-        <thead><tr><th>Título</th><th>Órgão</th><th>Severidade</th><th>Status</th><th>Prazo</th><th>Risco</th><th>Planos</th><th>Ações</th></tr></thead>
+        <thead><tr><th>Título</th><th>Órgão</th><th>Auditoria</th><th>Severidade</th><th>Status</th><th>Prazo</th><th>Risco</th><th>Planos</th><th>Ações</th></tr></thead>
         <tbody id="tbody-achados"></tbody>
       </table>
       <div class="vazio" id="carregando-achados">Carregando achados...</div>
@@ -93,6 +94,9 @@
         <label class="campo-label" for="achado-orgao">Órgão</label>
         <select id="achado-orgao"><option value="">Selecione...</option></select>
         <div class="campo-erro" id="erro-orgao"></div>
+        <label class="campo-label" for="achado-auditoria">Auditoria (opcional)</label>
+        <select id="achado-auditoria"><option value="">Sem auditoria</option></select>
+        <div class="ajuda">Só aparecem auditorias do órgão escolhido que ainda não foram concluídas nem canceladas.</div>
         <div class="linha-rotulo">
           <label class="campo-label" for="achado-severidade">Severidade</label>
           <button type="button" class="btn btn-secundario btn-pequeno" id="btn-sugerir-sev">Sugerir severidade com IA</button>

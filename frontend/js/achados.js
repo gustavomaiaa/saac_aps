@@ -7,6 +7,7 @@ function podeModificar(achado) {
   return !!usuarioAtual && (usuarioAtual.perfil === 'admin' || usuarioAtual.id === achado.criado_por_id);
 }
 let cacheOrgaos = [];
+let cacheAuditorias = [];
 
 // Status que ainda aceitam alterações nos planos (o servidor é quem valida as regras)
 const STATUS_ABERTOS = ['Em aberto', 'Em análise'];
@@ -57,12 +58,34 @@ async function carregarOrgaosSelects() {
   });
 }
 
+// Auditorias (Sprint VI): filtro da lista e campo do formulário (só as do órgão escolhido e ainda não encerradas)
+async function carregarAuditoriasSelects() {
+  const { ok, dados } = await api('/auditorias?limite=100');
+  if (!ok) return;
+  cacheAuditorias = dados.dados;
+  const filtro = document.getElementById('filtro-auditoria');
+  filtro.innerHTML = '<option value="">Todas</option><option value="sem">Sem auditoria</option>'
+    + cacheAuditorias.map((a) => `<option value="${a.id}">${esc(a.titulo)}</option>`).join('');
+}
+
+function montarSelectAuditoria(orgaoId, selecionada) {
+  const select = document.getElementById('achado-auditoria');
+  const aceitas = cacheAuditorias.filter((a) => String(a.orgao_id) === String(orgaoId)
+    && (!['Concluída', 'Cancelada'].includes(a.status) || String(a.id) === String(selecionada)));
+  const atualForaDaLista = selecionada && !cacheAuditorias.some((a) => String(a.id) === String(selecionada));
+  select.innerHTML = '<option value="">Sem auditoria</option>'
+    + aceitas.map((a) => `<option value="${a.id}">${esc(a.titulo)} (${esc(a.status)})</option>`).join('')
+    // nunca desvincular sem querer: se a auditoria atual não veio na lista (limite de 100), mantém uma opção para ela
+    + (atualForaDaLista ? `<option value="${esc(selecionada)}">Auditoria atual (#${esc(selecionada)})</option>` : '');
+  select.value = selecionada && select.querySelector(`option[value="${String(selecionada).replace(/"/g, '')}"]`) ? String(selecionada) : '';
+}
+
 let paginaAtual = 1;
 let achadosDaPagina = [];
 
 function parametrosFiltro() {
   const params = new URLSearchParams();
-  const campos = { q: 'filtro-busca', orgao_id: 'filtro-orgao', severidade: 'filtro-severidade', status: 'filtro-status' };
+  const campos = { q: 'filtro-busca', orgao_id: 'filtro-orgao', severidade: 'filtro-severidade', status: 'filtro-status', auditoria_id: 'filtro-auditoria' };
   Object.entries(campos).forEach(([nome, id]) => {
     const valor = document.getElementById(id).value.trim();
     if (valor) params.set(nome, valor);
@@ -93,6 +116,7 @@ async function carregarAchados() {
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${esc(achado.titulo)}<div class="detalhe">por ${esc(achado.criado_por_nome)}</div></td><td>${esc(achado.orgao_nome)}</td>
+        <td>${achado.auditoria_id ? `<a href="auditoria.html?id=${achado.auditoria_id}">${esc(achado.auditoria_titulo)}</a>` : '<span class="detalhe">—</span>'}</td>
         <td><span class="badge ${classeBadgeSeveridade(achado.severidade)}">${esc(achado.severidade)}</span></td>
         <td><span class="badge ${classeBadgeStatus(achado.status)}">${esc(achado.status)}</span></td>
         <td>${celulaPrazo(achado)}</td>
@@ -137,6 +161,7 @@ function limparFormulario() {
   document.getElementById('achado-titulo').value = '';
   document.getElementById('achado-descricao').value = '';
   document.getElementById('achado-orgao').value = '';
+  montarSelectAuditoria('', null);
   document.getElementById('achado-severidade').value = '';
   document.getElementById('achado-status').value = 'Em aberto';
   document.getElementById('achado-recomendacao').value = '';
@@ -177,6 +202,7 @@ function abrirFormEdicao(id, achados) {
   document.getElementById('achado-titulo').value = achado.titulo;
   document.getElementById('achado-descricao').value = achado.descricao;
   document.getElementById('achado-orgao').value = achado.orgao_id;
+  montarSelectAuditoria(achado.orgao_id, achado.auditoria_id);
   document.getElementById('achado-severidade').value = achado.severidade;
   document.getElementById('achado-status').value = achado.status;
   document.getElementById('achado-recomendacao').value = achado.recomendacao || '';
@@ -273,6 +299,7 @@ document.getElementById('btn-limpar-filtro').addEventListener('click', () => {
   document.getElementById('filtro-orgao').value = '';
   document.getElementById('filtro-severidade').value = '';
   document.getElementById('filtro-status').value = '';
+  document.getElementById('filtro-auditoria').value = '';
   document.getElementById('filtro-busca').value = '';
   document.getElementById('filtro-ordem').value = '';
   document.getElementById('filtro-atrasados').checked = false;
@@ -289,6 +316,7 @@ formAchado.addEventListener('submit', async (e) => {
   const severidade = document.getElementById('achado-severidade').value;
   const status = document.getElementById('achado-status').value;
   const recomendacao = document.getElementById('achado-recomendacao').value.trim();
+  const auditoriaEscolhida = document.getElementById('achado-auditoria').value;
 
   let valido = true;
   ['titulo', 'descricao', 'orgao', 'severidade'].forEach((c) => { document.getElementById(`erro-${c}`).textContent = ''; });
@@ -310,7 +338,11 @@ formAchado.addEventListener('submit', async (e) => {
       ? document.getElementById('achado-motivo').value.trim() : undefined;
     const { ok, status: httpStatus, dados } = await api(id ? `/achados/${id}` : '/achados', {
       method: metodo,
-      body: JSON.stringify({ titulo, descricao, orgao_id, severidade, status, recomendacao, motivo, ...(id && versao ? { versao: Number(versao) } : {}) }),
+      body: JSON.stringify({
+        titulo, descricao, orgao_id, severidade, status, recomendacao, motivo, ...(id && versao ? { versao: Number(versao) } : {}),
+        // edição: vazio desvincula (null); criação: só envia quando escolhida
+        ...(auditoriaEscolhida ? { auditoria_id: Number(auditoriaEscolhida) } : (id ? { auditoria_id: null } : {})),
+      }),
     });
     if (httpStatus === 409 && dados.versao_atual) {
       mostrarConflito(dados);
@@ -468,6 +500,7 @@ function agendarParecidos() {
 }
 ['achado-titulo', 'achado-descricao'].forEach((id) => document.getElementById(id).addEventListener('input', agendarParecidos));
 document.getElementById('achado-orgao').addEventListener('change', agendarParecidos);
+document.getElementById('achado-orgao').addEventListener('change', () => montarSelectAuditoria(document.getElementById('achado-orgao').value, null));
 
 // --- Conflito de edição (409): avisa e oferece recarregar os dados atuais ---
 function preencherFormulario(a) {
@@ -475,6 +508,7 @@ function preencherFormulario(a) {
   document.getElementById('achado-titulo').value = a.titulo;
   document.getElementById('achado-descricao').value = a.descricao;
   document.getElementById('achado-orgao').value = a.orgao_id;
+  montarSelectAuditoria(a.orgao_id, a.auditoria_id);
   document.getElementById('achado-severidade').value = a.severidade;
   document.getElementById('achado-status').value = a.status;
   document.getElementById('achado-recomendacao').value = a.recomendacao || '';
@@ -608,6 +642,7 @@ document.getElementById('btn-desfazer').addEventListener('click', async () => {
     document.getElementById('achado-titulo').value = a.titulo;
     document.getElementById('achado-descricao').value = a.descricao;
     document.getElementById('achado-orgao').value = a.orgao_id;
+    montarSelectAuditoria(a.orgao_id, a.auditoria_id);
     document.getElementById('achado-severidade').value = a.severidade;
     document.getElementById('achado-status').value = a.status;
     document.getElementById('achado-recomendacao').value = a.recomendacao || '';
@@ -724,11 +759,13 @@ api('/auth/verify')
   })
   .catch(() => {})
   .then(carregarOrgaosSelects)
+  .then(carregarAuditoriasSelects)
   .then(() => {
     // Links do dashboard e do órgão chegam com os filtros na URL
     const url = new URLSearchParams(window.location.search);
     if (url.get('atrasados') === '1') document.getElementById('filtro-atrasados').checked = true;
     if (url.get('orgao_id')) document.getElementById('filtro-orgao').value = url.get('orgao_id');
+    if (url.get('auditoria_id')) document.getElementById('filtro-auditoria').value = url.get('auditoria_id');
     return carregarAchados();
   })
   .then(async () => {
