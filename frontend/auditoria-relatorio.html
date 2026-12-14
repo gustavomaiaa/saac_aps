@@ -37,6 +37,7 @@
       <div><h2>Relatório da auditoria</h2><p>Versão para impressão. Os números vêm do banco de dados.</p></div>
       <div class="grupo-botoes">
         <a class="btn btn-secundario" id="btn-voltar" href="auditorias.html">Voltar</a>
+        <button class="btn btn-secundario" id="btn-resumo-ia">Gerar resumo executivo (IA)</button>
         <button class="btn btn-principal" id="btn-imprimir">Imprimir / salvar em PDF</button>
       </div>
     </div>
@@ -46,6 +47,13 @@
       <section class="painel">
         <h3 id="rel-titulo"></h3>
         <div class="ficha-auditoria" id="rel-ficha"></div>
+      </section>
+      <section class="painel" id="rel-ia" style="display:none;">
+        <h3>Resumo executivo</h3>
+        <p class="ia-aviso" id="rel-ia-aviso"></p>
+        <p id="rel-ia-texto" style="font-size:14px;line-height:1.5;"></p>
+        <details class="ia-base" open><summary>Fatos usados (consultas ao banco)</summary><ol class="chat-fontes" id="rel-ia-fatos"></ol></details>
+        <p class="ia-meta" id="rel-ia-meta"></p>
       </section>
       <section class="painel">
         <h3>Indicadores</h3>

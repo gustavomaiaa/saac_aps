@@ -10,7 +10,8 @@ const padroes = require('../services/padroes');
 const semelhantes = require('../services/semelhantes');
 const filtroIA = require('../services/filtroIA');
 const classificador = require('../services/classificador');
-const { ErroValidacao, asyncHandler } = require('../middleware/erros');
+const { ErroValidacao, tratarErro, asyncHandler } = require('../middleware/erros');
+const relatorioExecutivo = require('../services/relatorioExecutivo');
 const { limitarIAGeracao, limitarIASemelhantes } = require('../middleware/limiteTaxa');
 const v = require('../services/validacao');
 const { SEVERIDADES } = require('../services/dominio');
@@ -298,6 +299,34 @@ router.post('/uso/:id/resultado', (req, res) => {
     return responderErro(res, erro, 'registro do resultado da IA');
   }
 });
+
+// Resumo executivo de uma auditoria (Sprint VI, item D): fatos do SQL + narrativa curta da IA, validada em código.
+// Se a IA falhar ou for reprovada, a narrativa é um texto fixo montado com os mesmos fatos (nunca devolve 503 por isso).
+router.get('/relatorio-auditoria/:id', limitarIAGeracao, asyncHandler(async (req, res) => {
+  try {
+    const id = v.idParam(req.params.id);
+    const r = await relatorioExecutivo.gerarRelatorio({ auditoriaId: id, gerar: (p, o) => ia.gerar(p, o) });
+    if (!r) return res.status(404).json({ sucesso: false, erro: 'Auditoria não encontrada.' });
+    const usoId = registrarUso({
+      usuarioId: req.usuario.id, tipo: 'relatorio', modelo: r.modelo || ia.configuracao().modelo, tempoMs: r.tempo_ms,
+      detalhe: { auditoria_id: id, gerada_por_ia: r.gerada_por_ia, motivo_fallback: r.motivo_fallback, fatos: r.fatos.length, tempo_ia_ms: r.tempo_ia_ms },
+    });
+    return res.status(200).json({
+      sucesso: true,
+      auditoria: { id: r.auditoria.id, titulo: r.auditoria.titulo, orgao_nome: r.auditoria.orgao_nome, status: r.auditoria.status },
+      indicadores: r.indicadores,
+      fatos: r.fatos,
+      narrativa: r.narrativa,
+      gerada_por_ia: r.gerada_por_ia,
+      aviso: r.gerada_por_ia
+        ? 'Resumo gerado por IA, revise: os números vêm do banco e foram conferidos em código contra os fatos abaixo.'
+        : 'A IA não gerou um resumo válido; o texto abaixo foi montado em código com os mesmos fatos do banco.',
+      modelo: r.modelo, tempo_ms: r.tempo_ms, uso_id: usoId,
+    });
+  } catch (erro) {
+    return tratarErro(res, erro, 'resumo executivo da auditoria', 'Erro interno ao gerar o resumo executivo.');
+  }
+}));
 
 // Tela "Qualidade da IA" (somente administrador): aceitação/descarte por tipo de uso, tempos, modelo atual e último benchmark
 router.get('/qualidade', exigirAdmin, asyncHandler(async (req, res) => {

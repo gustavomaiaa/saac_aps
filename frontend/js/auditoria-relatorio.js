@@ -6,6 +6,33 @@ document.getElementById('btn-imprimir').addEventListener('click', () => window.p
 
 const cartao = (valor, rotulo) => `<div class="card-total"><span>${valor}</span><p>${rotulo}</p></div>`;
 
+// Resumo executivo: fatos do SQL + narrativa curta da IA (validada no servidor). Só roda quando o usuário pede.
+async function gerarResumo() {
+  const botao = document.getElementById('btn-resumo-ia');
+  const alerta = document.getElementById('alerta-rel');
+  botao.disabled = true;
+  botao.textContent = '⏳ Gerando resumo...';
+  alerta.className = 'alerta';
+  alerta.textContent = '';
+  try {
+    const { ok, dados } = await api(`/ia/relatorio-auditoria/${encodeURIComponent(ID || '0')}`);
+    if (!ok) throw new Error(dados.erro || 'Não foi possível gerar o resumo.');
+    document.getElementById('rel-ia-aviso').textContent = `${dados.gerada_por_ia ? '⚠️ ' : 'ℹ️ '}${dados.aviso}`;
+    document.getElementById('rel-ia-texto').innerHTML = esc(dados.narrativa).replace(/\[(\d+)\]/g, '<sup class="chat-ref">[$1]</sup>');
+    document.getElementById('rel-ia-fatos').innerHTML = dados.fatos.map((f) => `<li><b>[${f.n}] ${esc(f.rotulo)}</b>: ${esc(f.fato)}</li>`).join('');
+    document.getElementById('rel-ia-meta').textContent = `${dados.gerada_por_ia ? `Modelo ${dados.modelo} · ` : ''}${(dados.tempo_ms / 1000).toFixed(1).replace('.', ',')} s`;
+    document.getElementById('rel-ia').style.display = 'block';
+    botao.textContent = 'Gerar novamente';
+  } catch (erro) {
+    alerta.className = 'alerta erro-geral';
+    alerta.textContent = erro instanceof TypeError ? 'Erro de conexão com o servidor. Verifique se o backend está rodando.' : erro.message;
+    botao.textContent = 'Gerar resumo executivo (IA)';
+  } finally {
+    botao.disabled = false;
+  }
+}
+document.getElementById('btn-resumo-ia').addEventListener('click', gerarResumo);
+
 async function carregar() {
   const alerta = document.getElementById('alerta-rel');
   try {
@@ -45,4 +72,4 @@ async function carregar() {
 }
 
 obterToken();
-carregar();
+carregar().then(() => { if (new URLSearchParams(window.location.search).get('resumo') === '1') gerarResumo(); });
