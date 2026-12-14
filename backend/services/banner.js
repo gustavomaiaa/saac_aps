@@ -13,6 +13,7 @@ function linhasDeInicio(porta) {
     '   Planos:       GET/POST /api/achados/:id/planos | GET/PUT/DELETE /api/planos/:id',
     '   Dashboard:    GET /api/dashboard',
     '   IA local:     GET /api/ia/status | POST /api/ia/recomendacao | POST /api/ia/severidade | POST /api/ia/prazo-plano',
+    '                 POST /api/ia/importar | POST /api/ia/importar/confirmar | GET /api/ia/qualidade (admin)',
     '                 GET /api/ia/semelhantes | GET /api/ia/padroes | POST /api/ia/uso/:id/resultado | GET /api/ia/metricas',
     '',
   ];

@@ -1,0 +1,38 @@
+RELATÓRIO DE AUDITORIA Nº 07/2025 (DOCUMENTO FICTÍCIO PARA DEMONSTRAÇÃO)
+Órgão auditado: Prefeitura Municipal de Vila Nova
+Período examinado: janeiro a dezembro de 2025
+Equipe de auditoria: Controladoria Interna
+
+1. INTRODUÇÃO
+
+Este relatório apresenta o resultado da auditoria realizada na Prefeitura Municipal de Vila Nova sobre os processos de compras, contratos, pessoal e transparência do exercício de 2025. Os trabalhos foram conduzidos por amostragem, com análise documental e entrevistas com os responsáveis pelas áreas. Os exames seguiram o escopo definido no plano de auditoria aprovado no início do exercício.
+
+2. ACHADOS DE AUDITORIA
+
+2.1 Fracionamento de despesas para evitar licitação
+
+Constatou-se que a Secretaria de Administração dividiu a compra de material de escritório em 14 dispensas de licitação ao longo de 2025, todas com o mesmo fornecedor. A soma das notas chegou a R$ 480.000,00, valor que exigiria licitação na modalidade adequada. O fracionamento reduziu a competição e impediu a obtenção de preços melhores para a Prefeitura.
+
+2.2 Contratos de serviços sem fiscal designado
+
+Foram examinados 12 contratos de prestação de serviços vigentes que, somados, representam R$ 3.000.000,00 por ano. Nenhum deles possui fiscal formalmente designado, e os pagamentos mensais são realizados sem atesto da execução dos serviços. A ausência de fiscalização impede a Prefeitura de verificar se os serviços contratados são entregues.
+
+2.3 Medicamentos vencidos no estoque da Secretaria de Saúde
+
+Durante a visita ao almoxarifado da Secretaria de Saúde, a equipe encontrou lotes de medicamentos com validade expirada misturados ao estoque disponível, no valor estimado de R$ 120.000,00. Não há registro de que esses lotes tenham sido dispensados a pacientes, mas a mistura com o estoque válido cria risco de uso indevido. A Secretaria não possui rotina de conferência de validade.
+
+2.4 Diárias de viagem pagas sem relatório
+
+Em 31 viagens a serviço realizadas no exercício, as diárias foram pagas sem que o servidor anexasse o relatório de viagem exigido pela norma interna. Os deslocamentos foram comprovados por outros documentos, e o valor total das diárias, de R$ 18.000,00, é pequeno diante do orçamento. Trata-se de falha formal de controle.
+
+2.5 Portal da transparência desatualizado
+
+O portal da transparência da Prefeitura apresentava, na data da auditoria, informações de despesas atualizadas apenas até dois meses antes. Não houve omissão de dados, apenas atraso na publicação, causado pela falta de rotina definida de atualização.
+
+2.6 Acúmulo irregular de cargos na folha de pagamento
+
+O cruzamento da folha de pagamento com os registros de jornada identificou 17 servidores com acúmulo de cargos incompatíveis em horário e função. O pagamento indevido estimado é de R$ 380.000,00 no período, e não há evidência de má-fé, mas a Prefeitura não tinha controle preventivo para detectar a situação.
+
+3. CONCLUSÃO
+
+A equipe de auditoria recomenda que a Prefeitura adote rotinas de controle para cada uma das situações descritas e acompanhe o cumprimento das medidas por meio de planos de ação com prazo e responsável definidos. Os pontos aqui descritos foram discutidos com os gestores durante os trabalhos.

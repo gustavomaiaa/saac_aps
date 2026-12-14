@@ -4,6 +4,7 @@ const db = require('../db');
 const autenticarToken = require('../middleware/auth');
 const { exigirAdmin } = autenticarToken;
 const qualidadeIA = require('../services/qualidadeIA');
+const { registrarUso } = require('../services/usoIA');
 const ia = require('../services/ia');
 const padroes = require('../services/padroes');
 const semelhantes = require('../services/semelhantes');
@@ -32,14 +33,6 @@ function responderErro(res, erro, contexto) {
   }
   console.error(`Erro em ${contexto}:`, erro);
   return res.status(500).json({ sucesso: false, erro: 'Erro interno ao usar a IA local.' });
-}
-
-// `detalhe`: métricas do uso em JSON (modo, concordância, tempos...). Nunca guarda o texto digitado pelo usuário.
-function registrarUso({ usuarioId, tipo, achadoId, modelo, tempoMs, detalhe }) {
-  const r = db.prepare(
-    'INSERT INTO ia_uso (usuario_id, tipo, achado_id, modelo, tempo_ms, detalhe) VALUES (?, ?, ?, ?, ?, ?)'
-  ).run(usuarioId, tipo, achadoId || null, modelo, tempoMs, detalhe ? JSON.stringify(detalhe) : null);
-  return Number(r.lastInsertRowid);
 }
 
 router.get('/status', asyncHandler(async (req, res) => {

@@ -50,7 +50,7 @@ function usuarioLogado() {
 
 // Menu de navegacao padrao (com botao Sair) usado em todas as telas
 function montarMenu(ativo) {
-  const itens = [['dashboard.html', 'Dashboard'], ['orgaos.html', 'Órgãos'], ['auditorias.html', 'Auditorias'], ['achados.html', 'Achados'], ['relatorio.html', 'Relatório']];
+  const itens = [['dashboard.html', 'Dashboard'], ['orgaos.html', 'Órgãos'], ['auditorias.html', 'Auditorias'], ['achados.html', 'Achados'], ['importar.html', 'Importar relatório'], ['relatorio.html', 'Relatório']];
   const usuario = usuarioLogado();
   if (usuario && usuario.perfil === 'admin') itens.push(['qualidade-ia.html', 'Qualidade da IA']); // só administradores
   const links = itens.map(([href, nome]) => `<a href="${href}"${ativo === href ? ' class="ativo"' : ''}>${nome}</a>`).join('');

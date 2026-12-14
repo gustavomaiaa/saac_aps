@@ -87,7 +87,7 @@ async function buscarSemelhantes(titulo, descricao, opcoes = {}) {
 // Achados ativos que já têm embedding (e, portanto, severidade definida por um auditor): base do kNN do classificador
 function corpusClassificado() {
   return db.prepare(
-    `SELECT a.id, a.titulo, a.descricao, a.severidade, e.vetor
+    `SELECT a.id, a.titulo, a.descricao, a.severidade, a.orgao_id, e.vetor
      FROM achados_embedding e JOIN achados a ON a.id = e.achado_id WHERE a.excluido_em IS NULL`
   ).all().map((l) => ({ ...l, vetor: JSON.parse(l.vetor) }));
 }

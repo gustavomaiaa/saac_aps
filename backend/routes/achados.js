@@ -10,6 +10,7 @@ const semelhantes = require('../services/semelhantes');
 const v = require('../services/validacao');
 const regras = require('../services/regras');
 const regrasAud = require('../services/regrasAuditoria');
+const achadosCrud = require('../services/achadosCrud');
 const { montarCsv } = require('../services/csv');
 const relogio = require('../services/relogio');
 const consultas = require('../services/consultas');
@@ -90,16 +91,7 @@ router.post('/', (req, res) => {
     const auditoriaId = dados.auditoria_id ?? null;
     if (auditoriaId !== null) auditoriaParaVinculo(auditoriaId, dados.orgao_id);
 
-    const criadoEm = relogio.agoraSql();
-    const resultado = db.prepare(
-      `INSERT INTO achados (titulo, descricao, severidade, status, orgao_id, criado_por_id, recomendacao, criado_em, prazo_limite, auditoria_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(dados.titulo, dados.descricao, dados.severidade, dados.status, dados.orgao_id, req.usuario.id, dados.recomendacao ?? null,
-      criadoEm, regras.prazoLimite(dados.severidade, criadoEm), auditoriaId);
-
-    const achado = detalhar(Number(resultado.lastInsertRowid));
-    auditoria.registrar({ usuarioId: req.usuario.id, acao: 'criar', entidadeId: achado.id, depois: auditoria.estadoAchado(achado) });
-    if (auditoriaId !== null) auditoria.registrarVinculo({ usuarioId: req.usuario.id, auditoriaId, achadoId: achado.id, de: null, para: auditoriaId });
+    const achado = detalhar(achadosCrud.inserirAchado(dados, req.usuario.id, { auditoriaId }));
     semelhantes.atualizarEmbeddingEmSegundoPlano(achado.id); // não bloqueia nem falha se a IA estiver fora
 
     return res.status(201).json({ sucesso: true, mensagem: 'Achado cadastrado com sucesso!', achado });

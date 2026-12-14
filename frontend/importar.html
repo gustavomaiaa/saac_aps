@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAAC - Importar relatório</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <div class="icone">🔐</div>
+      <div><h1>SAAC</h1><p>Sistema de Achados de Auditoria e Conformidade</p></div>
+    </div>
+    <nav class="menu" id="menu"></nav>
+  </header>
+
+  <main class="conteudo conteudo-largo">
+    <div class="cabecalho-pagina">
+      <div>
+        <h2>Importar relatório de auditoria</h2>
+        <p>A IA local lê o relatório e propõe achados. <b>Nada é gravado</b> até você revisar e confirmar cada um.</p>
+      </div>
+    </div>
+
+    <section class="painel" id="passo-texto">
+      <div class="grade-2">
+        <div>
+          <label class="campo-label" for="imp-auditoria">Auditoria de destino</label>
+          <select id="imp-auditoria"><option value="">Carregando...</option></select>
+          <div class="ajuda">Os achados serão criados no órgão da auditoria e vinculados a ela.</div>
+        </div>
+        <div>
+          <label class="campo-label" for="imp-arquivo">Arquivo de texto (.txt ou .md)</label>
+          <input type="file" id="imp-arquivo" accept=".txt,.md,text/plain,text/markdown" />
+          <div class="ajuda">PDF e Word não são lidos: cole o texto do relatório no campo abaixo.</div>
+        </div>
+      </div>
+      <label class="campo-label" for="imp-texto">Texto do relatório</label>
+      <textarea id="imp-texto" rows="12" placeholder="Cole aqui o texto do relatório de auditoria..."></textarea>
+      <div class="ajuda"><span id="imp-contador">0</span> / <span id="imp-limite">40.000</span> caracteres (cerca de 15 páginas). O texto é processado só na sua máquina.</div>
+      <div class="alerta" id="imp-alerta"></div>
+      <div class="grupo-botoes">
+        <button class="btn btn-principal" id="btn-analisar">Analisar com IA</button>
+      </div>
+      <div class="ia-box" id="imp-carregando" style="display:none;">⏳ Lendo o relatório com a IA local... (pode levar de alguns segundos a alguns minutos, conforme o tamanho)</div>
+    </section>
+
+    <section class="painel" id="passo-revisao" style="display:none;">
+      <h3>Revise os achados encontrados</h3>
+      <p class="ia-aviso">⚠️ Gerado por IA, revise: confira cada achado com o trecho do relatório. Edite o que precisar e desmarque o que não quiser gravar.</p>
+      <p class="ia-meta" id="imp-meta"></p>
+      <div id="imp-aviso-dup" class="parecidos-alerta" style="display:none;"></div>
+      <div id="imp-candidatos"></div>
+      <details class="ia-base" id="imp-descartados-box" style="display:none;">
+        <summary id="imp-descartados-resumo"></summary>
+        <ul id="imp-descartados"></ul>
+      </details>
+      <div class="alerta" id="imp-alerta-grav"></div>
+      <div class="grupo-botoes">
+        <button class="btn btn-principal" id="btn-gravar">Gravar selecionados</button>
+        <button class="btn btn-secundario" id="btn-descartar-tudo">Descartar tudo</button>
+      </div>
+    </section>
+
+    <section class="painel" id="passo-final" style="display:none;">
+      <h3 id="imp-final-titulo"></h3>
+      <p id="imp-final-texto"></p>
+      <div class="grupo-botoes">
+        <a class="btn btn-principal" id="imp-final-link" href="#">Abrir a auditoria</a>
+        <a class="btn btn-secundario" href="importar.html">Importar outro relatório</a>
+      </div>
+    </section>
+  </main>
+  <script src="js/config.js"></script>
+  <script src="js/importar.js"></script>
+</body>
+</html>

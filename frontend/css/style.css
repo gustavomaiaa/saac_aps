@@ -277,3 +277,4 @@ a.card-total { text-decoration: none; display: block; color: inherit; }
 .sev-confianca-alta { color: #166534; }
 .sev-confianca-media { color: #92400e; }
 .sev-confianca-baixa { color: #991b1b; }
+.trecho-origem { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid #93c5fd; background: #f3f4f6; font-size: 13px; font-style: italic; }

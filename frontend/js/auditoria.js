@@ -46,6 +46,8 @@ function mostrar(a) {
     ? `Justificativa de "sem achados": ${a.sem_achados_justificativa}` : '';
   document.getElementById('btn-editar').href = `auditorias.html?editar=${a.id}`;
   document.getElementById('btn-relatorio').href = `auditoria-relatorio.html?id=${a.id}`;
+  document.getElementById('btn-importar').href = `importar.html?auditoria_id=${a.id}`;
+  document.getElementById('btn-importar').style.display = ENCERRADA(a.status) ? 'none' : '';
 
   const i = a.indicadores;
   const sev = i.por_severidade;
