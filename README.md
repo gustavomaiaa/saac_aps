@@ -56,6 +56,14 @@ Stack: Node.js + Express, SQLite nativo (`node:sqlite`), JWT, HTML/CSS/JavaScrip
 | RF21 | Índice de conformidade, ranking e detalhe de cada órgão |
 | RF22 | Indicadores de prazos e resolução no dashboard e no relatório |
 | RF23 | Prazo de plano sugerido por IA local e conferido pelo sistema contra o SLA |
+| RF24 | **Auditorias** (Sprint VI): cadastro, estados (Planejada → Em execução → Concluída/Cancelada), vínculo de achados do mesmo órgão e indicadores calculados por SQL |
+| RF25 | Conclusão de auditoria com regras: ao menos 1 achado (ou justificativa de "sem achados") e nenhum Crítico "Em aberto" sem plano de ação; reabertura só por administrador |
+| RF26 | Relatório imprimível e CSV por auditoria |
+| RF27 | **Classificador híbrido de severidade** (kNN por embeddings + LLM) com confiança, evidências (achados parecidos) e avaliação medida (`npm run ia:avaliar`) |
+| RF28 | Tela **Qualidade da IA** (administrador): aceitação por tipo de uso, tempos, modelo atual e último benchmark |
+| RF29 | **Importar relatório de auditoria**: a IA extrai candidatos a achado, o auditor revisa e só então grava |
+| RF30 | **Pergunte ao SAAC**: perguntas em linguagem natural respondidas só com consultas prontas ao banco, com fontes visíveis |
+| RF31 | **Resumo executivo da auditoria**: fatos do SQL + narrativa curta validada em código |
 
 ## 3. Arquitetura
 
@@ -193,6 +201,32 @@ No dashboard, os "Fatos calculados" ficam recolhidos e a "Interpretação da IA"
 (defesa em camadas contra *prompt injection*; não é garantia absoluta — ver limitações). Se o Ollama estiver desligado, o restante do sistema continua
 funcionando e a IA informa "IA local indisponível. Verifique se o Ollama está em execução."
 
+### 5.1 Sprint VI: IA 100% local, híbrida e validada
+
+Arquitetura completa (diagramas, segurança, limitações e métricas reais): [docs/ia/ARQUITETURA_IA.md](docs/ia/ARQUITETURA_IA.md).
+Metas e critérios da sprint: [docs/SPRINT_VI.md](docs/SPRINT_VI.md).
+
+**Trava de IA 100% local.** `OLLAMA_URL` só pode apontar para `localhost`, `127.0.0.1` ou `host.docker.internal`. Qualquer outro host
+(inclusive um nome parecido, como `localhost.evil.com`, ou credenciais na URL) faz o servidor **recusar a inicialização** com mensagem clara, e a mesma
+checagem é repetida em cada chamada; redirecionamentos HTTP são recusados. Coberto por `tests/ia-local.test.js`.
+
+**Princípios (todas as funcionalidades de IA):** a IA só interpreta, extrai ou redige; números e consultas vêm de SQL/código; toda saída é validada
+(esquema JSON, valores permitidos, números e referências); nada é gravado sem revisão humana; o texto do usuário vai delimitado como *dado*;
+cada uso entra em `ia_uso` (modelo, tempo, métricas) com limite por usuário e aviso "gerado por IA, revise".
+A saída estruturada usa **JSON Schema** no campo `format` do Ollama; `keep_alive` e `num_ctx` são configuráveis.
+
+| Funcionalidade | Onde | O que a IA faz | O que o código garante |
+|---|---|---|---|
+| Severidade híbrida | Cadastro de achado, `POST /api/ia/severidade` | LLM sugere severidade e justificativa | kNN (K=5) por embeddings sobre achados já classificados; concordância → confiança alta; divergência → baixa e alerta; evidências mostradas |
+| Importar relatório | `importar.html`, `POST /api/ia/importar` | Extrai candidatos a achado de texto de relatório | Trecho de origem literal no texto, números e leis só se existirem no relatório, deduplicação, duplicata marcada por embedding; **nada é gravado antes da confirmação** |
+| Pergunte ao SAAC | `perguntar.html`, `POST /api/ia/perguntar` | Escolhe até 3 ferramentas de uma lista fixa e redige a resposta | Parâmetros validados; SQL fixo no código; resposta só vale se citar fontes [n] reais e números dos fatos; senão, texto fixo; roteador de palavras-chave de reserva |
+| Resumo executivo | `auditoria-relatorio.html`, `GET /api/ia/relatorio-auditoria/:id` | Redige 4 frases sobre os fatos da auditoria | Fatos do SQL; mesma validação de números e citações; texto fixo de reserva |
+| Qualidade da IA | `qualidade-ia.html` (admin) | — | Métricas de `ia_uso` e do último benchmark (`docs/ia/avaliacao.json`) |
+
+**Avaliação medida.** `npm run ia:avaliar` (script manual, usa o Ollama real) faz validação *leave-one-out* sobre `docs/ia/dataset_severidade.json`
+(48 achados rotulados segundo `docs/ia/CRITERIOS_SEVERIDADE.md`) nos modos kNN, LLM e híbrido e grava `docs/ia/AVALIACAO.md` e `docs/ia/avaliacao.json`.
+Os testes automatizados **nunca** usam o Ollama real: usam `tests/fake-ollama.js`.
+
 ## 6. Rastreabilidade: requisito → tela/endpoint → teste
 
 | Requisito | Tela | Endpoint(s) | Teste automatizado |
@@ -220,6 +254,15 @@ funcionando e a IA informa "IA local indisponível. Verifique se o Ollama está 
 | RF21 Conformidade | `orgaos.html`, `orgao.html` | `/api/orgaos/ranking`, `/api/orgaos/:id/detalhe` | `regras-orgaos-planos` |
 | RF22 Indicadores | `dashboard.html`, `relatorio.html` | `GET /api/dashboard` | `regras-dashboard` |
 | RF23 Prazo sugerido | `achados.html` (Sugerir prazo com IA) | `POST /api/ia/prazo-plano` | `regras-orgaos-planos` |
+| RF24 Auditorias | `auditorias.html`, `auditoria.html` | `/api/auditorias`, `/api/auditorias/:id/achados` | `auditorias`, `auditorias-migracao` |
+| RF25 Conclusão e reabertura | `auditoria.html` (estado) | `PUT /api/auditorias/:id` → 409/403 | `auditorias` (regras de transição, crítico sem plano, admin reabre) |
+| RF26 Relatório e CSV da auditoria | `auditoria-relatorio.html` | `GET /api/auditorias/:id/relatorio`, `.../exportar.csv` | `auditorias` |
+| RF27 Severidade híbrida e avaliação | `achados.html` (evidências), `npm run ia:avaliar` | `POST /api/ia/severidade` | `classificador`, `avaliacao-ia`, `ia-severidade-semelhantes` |
+| RF28 Qualidade da IA | `qualidade-ia.html` (admin) | `GET /api/ia/qualidade` | `qualidade-ia` |
+| RF29 Importar relatório | `importar.html` | `POST /api/ia/importar`, `POST /api/ia/importar/confirmar` | `importacao` |
+| RF30 Pergunte ao SAAC | `perguntar.html` | `POST /api/ia/perguntar` | `perguntas` (ferramentas, escolha inválida, fora de escopo, injeção, limite) |
+| RF31 Resumo executivo | `auditoria-relatorio.html` | `GET /api/ia/relatorio-auditoria/:id` | `relatorio-executivo` |
+| Trava de IA local | — | início do servidor e `services/ia.js` | `ia-local` |
 | Dados de demonstração e migração | — | `npm run seed`, `npm run demo` | `seed`, `migracao-demo` |
 
 ## 7. Como rodar
@@ -302,11 +345,13 @@ docker compose down                       # use "down -v" para apagar também o 
 | `LOGIN_MAX_TENTATIVAS` / `LOGIN_JANELA_MS` | `5` / `900000` | Falhas de login por **IP + e-mail** e janela (15 min) |
 | `LOGIN_MAX_TENTATIVAS_IP` | `20` (4 × o limite acima) | Falhas de login somadas de um mesmo IP (contra tentar muitos e-mails) |
 | `CADASTRO_LIMITE_POR_HORA` | `10` | Tentativas de cadastro por IP e por hora (inclui as com convite errado) |
-| `IA_LIMITE_POR_MINUTO` | `10` | Chamadas de IA que geram texto (recomendação, severidade, padrões) por **usuário** e por minuto |
+| `IA_LIMITE_POR_MINUTO` | `10` | Chamadas de IA que geram texto (recomendação, severidade, padrões, importação, perguntas, resumo executivo) por **usuário** e por minuto |
 | `IA_LIMITE_SEMELHANTES_POR_MINUTO` | `30` | Consultas de achados parecidos por usuário e por minuto |
 | `OLLAMA_URL` | `http://localhost:11434` | Endereço do Ollama |
 | `OLLAMA_MODEL` | `llama3.2:3b` | Modelo |
 | `OLLAMA_TIMEOUT_MS` | `120000` | Tempo máximo de espera pela IA |
+| `OLLAMA_KEEP_ALIVE` | `30m` | Quanto tempo o Ollama mantém o modelo na memória após o uso (evita recarregar a cada pedido) |
+| `OLLAMA_NUM_CTX` | `4096` | Janela de contexto (tokens) enviada ao Ollama |
 | `OLLAMA_EMBED_MODEL` | `nomic-embed-text` | Modelo de embeddings |
 | `SEMELHANTES_LIMIAR` | `0.80` | Similaridade mínima para listar um achado parecido |
 | `SEMELHANTES_LIMIAR_DUPLICIDADE` | `0.90` | Similaridade a partir da qual aparece o alerta de possível duplicidade |
@@ -358,6 +403,16 @@ Todas as rotas, exceto cadastro/login/health, exigem `Authorization: Bearer <tok
 | GET | `/api/ia/semelhantes` | `?titulo&descricao[&orgao_id&excluir_id]` → 3 mais parecidos `{ id, titulo, orgao_nome, severidade, percentual }` + `possivel_duplicidade` |
 | POST | `/api/ia/recomendacao` | `{ recomendacao, modelo, tempo_ms, base_utilizada, uso_id }` |
 | GET | `/api/ia/padroes` | `{ estatisticas, fatos, analise, interpretado, modelo, tempo_ms }` |
+| POST | `/api/ia/importar` | `{ texto, auditoria_id }` → candidatos validados, descartados (com motivo) e `uso_id`; **nada é gravado** |
+| POST | `/api/ia/importar/confirmar` | `{ auditoria_id, uso_id, achados[] }` → grava só os candidatos revisados, em transação, vinculados à auditoria |
+| POST | `/api/ia/perguntar` | `{ pergunta }` → `{ resposta, modo, fontes[], ferramentas_executadas, modelo, tempo_ms }` |
+| GET | `/api/ia/relatorio-auditoria/:id` | Resumo executivo: `{ fatos[], narrativa, gerada_por_ia, indicadores }` |
+| GET | `/api/ia/qualidade` | **Somente admin**: aceitação por tipo, tempos, modelo atual e último benchmark |
+| POST / GET | `/api/auditorias` | Criar / listar auditorias (filtros `status`, `orgao_id`, `q`) |
+| GET | `/api/auditorias/responsaveis` | Usuários que podem ser responsáveis |
+| GET / PUT / DELETE | `/api/auditorias/:id` | Detalhe com indicadores / editar (`versao`; transições de estado) / excluir (**admin**; desvincula os achados) |
+| POST / DELETE | `/api/auditorias/:id/achados[/:achadoId]` | Vincular / desvincular achado (mesmo órgão, auditoria não encerrada) |
+| GET | `/api/auditorias/:id/relatorio` e `/exportar.csv` | Dados do relatório imprimível / CSV dos achados da auditoria |
 | POST | `/api/ia/uso/:id/resultado` | `{ resultado: "aceita" \| "descartada" }` |
 | GET | `/api/ia/metricas` | Usos, tempo médio e taxa de aceitação |
 
@@ -369,7 +424,8 @@ Erros da IA: `503` (Ollama fora do ar/modelo ausente), `504` (tempo esgotado), `
 saac_aps/
 ├── README.md, PROGRESSO.md, docker-compose.yml
 ├── .github/workflows/ci.yml      # npm ci + npm test no Node 22
-├── docs/                         # MODELO_RELACIONAL, SPRINT_V, VIDEO_SPRINT_V, ENTREGA_SPRINT_V, ROTEIRO_DEMO, prints
+├── docs/                         # MODELO_RELACIONAL, SPRINT_V/VI, VIDEO_SPRINT_V/VI, ENTREGA_SPRINT_V/VI, ROTEIRO_DEMO, prints
+│   └── ia/                       # ARQUITETURA_IA, CRITERIOS_SEVERIDADE, dataset_severidade.json, AVALIACAO.md, avaliacao.json
 ├── scripts/                      # verificação do fluxo no navegador
 ├── backend/
 │   ├── server.js                 # app Express (helmet, CORS, tratador global de erros); só escuta a porta se executado direto
@@ -377,12 +433,13 @@ saac_aps/
 │   ├── db.js                     # SQLite, migrações idempotentes e views
 │   ├── seed.js, demo.js, embeddings.js, Dockerfile
 │   ├── middleware/               # auth.js (JWT, perfil, exigirAdmin), erros.js, limiteLogin.js, limiteTaxa.js
-│   ├── routes/                   # auth, orgaos, achados, planos, dashboard, ia
-│   ├── services/                 # regras.js, consultas.js, relogio.js, ia.js, padroes.js, filtroIA.js, auditoria.js, semelhantes.js, validacao.js, dominio.js, tempo.js
+│   ├── routes/                   # auth, orgaos, achados, auditorias, planos, dashboard, ia, iaImportacao, iaPerguntas
+│   ├── avaliar-ia.js             # benchmark manual da IA (npm run ia:avaliar)
+│   ├── services/                 # classificador, importacao, perguntas, relatorioExecutivo, iaLocal, avaliacaoIA, qualidadeIA, regrasAuditoria, csv; regras.js, consultas.js, relogio.js, ia.js, padroes.js, filtroIA.js, auditoria.js, semelhantes.js, validacao.js, dominio.js, tempo.js
 │   ├── memento/achado.js         # padrão Memento
 │   └── tests/                    # node:test + servidor Ollama falso
 └── frontend/
-    ├── login, cadastro, dashboard, orgaos, orgao, achados, relatorio (.html)
+    ├── login, cadastro, dashboard, orgaos, orgao, achados, relatorio, auditorias, auditoria, auditoria-relatorio, importar, perguntar, qualidade-ia (.html)
     ├── css/style.css
     └── js/                       # config.js (helpers) + um script por tela
 ```
