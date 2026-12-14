@@ -279,6 +279,11 @@ router.post('/:id/desfazer', (req, res) => {
       if (restaurado.status === 'Implementado' && existente.status !== 'Implementado' && consultas.planosPendentes(id) > 0) {
         throw new ErroRegra('Não é possível desfazer: o achado voltaria a Implementado com planos de ação não concluídos.');
       }
+      // O órgão do estado anterior pode ter sido removido (lógica ou fisicamente) depois da edição: não restaurar
+      // o achado dentro de um órgão que não existe mais (ele ficaria fora do ranking e do índice de conformidade)
+      if (!db.prepare('SELECT 1 FROM orgaos WHERE id = ? AND excluido_em IS NULL').get(restaurado.orgao_id)) {
+        throw new ErroRegra('Não é possível desfazer: o órgão deste estado foi removido. Edite o achado manualmente e escolha um órgão existente.');
+      }
       persistencia.removerUltimo(db, existente.id);
       const resolvidoEm = existente.status === 'Implementado'
         ? existente.resolvido_em
