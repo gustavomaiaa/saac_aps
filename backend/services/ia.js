@@ -1,6 +1,8 @@
 // services/ia.js — cliente da IA local (Ollama). Nenhum dado sai da máquina:
-// a unica chamada de rede e para OLLAMA_URL (por padrao http://localhost:11434).
+// a unica chamada de rede e para OLLAMA_URL (por padrao http://localhost:11434), e SÓ para hosts locais
+// (localhost, 127.0.0.1, host.docker.internal): ver services/iaLocal.js. Redirecionamentos são recusados.
 // Usa o fetch nativo do Node e AbortController para o timeout.
+const { validarUrlOllama, ErroIALocal } = require('./iaLocal');
 
 const MSG_INDISPONIVEL = 'IA local indisponível. Verifique se o Ollama está em execução.';
 
@@ -12,12 +14,25 @@ class ErroIA extends Error {
   }
 }
 
-// Lê a configuração a cada chamada (permite alterar o .env / testes sem reiniciar o módulo)
+const MODELO_PADRAO = 'llama3.2:3b';
+
+// Lê a configuração a cada chamada (permite alterar o .env / testes sem reiniciar o módulo).
+// A trava de IA local é conferida aqui, a cada chamada: uma URL externa nunca chega ao fetch.
 function configuracao() {
+  let url;
+  try {
+    url = validarUrlOllama(process.env.OLLAMA_URL);
+  } catch (erro) {
+    if (erro instanceof ErroIALocal) throw new ErroIA(erro.message, 503); // URL não local: nenhuma chamada é feita
+    throw erro;
+  }
+  const keepAlive = (process.env.OLLAMA_KEEP_ALIVE || '30m').trim();
   return {
-    url: (process.env.OLLAMA_URL || 'http://localhost:11434').replace(/\/+$/, ''),
-    modelo: process.env.OLLAMA_MODEL || 'llama3.2:3b',
+    url,
+    modelo: process.env.OLLAMA_MODEL || MODELO_PADRAO,
     timeoutMs: Number(process.env.OLLAMA_TIMEOUT_MS) || 120000,
+    keepAlive: /^\d+$/.test(keepAlive) ? Number(keepAlive) : keepAlive, // "30m" ou segundos
+    numCtx: Number(process.env.OLLAMA_NUM_CTX) > 0 ? Math.floor(Number(process.env.OLLAMA_NUM_CTX)) : 4096,
   };
 }
 
@@ -26,7 +41,7 @@ async function requisitar(caminho, opcoes, timeoutMs, lerCorpo) {
   const controlador = new AbortController();
   const timer = setTimeout(() => controlador.abort(), timeoutMs);
   try {
-    const resposta = await fetch(`${configuracao().url}${caminho}`, { ...opcoes, signal: controlador.signal });
+    const resposta = await fetch(`${configuracao().url}${caminho}`, { ...opcoes, redirect: 'error', signal: controlador.signal });
     const corpo = await lerCorpo(resposta);
     return { resposta, corpo };
   } finally {
@@ -51,6 +66,7 @@ async function postarJson(caminho, payload, mensagemModeloAusente) {
       try { return JSON.parse(texto); } catch (e) { return null; }
     }));
   } catch (erro) {
+    if (erro instanceof ErroIA) throw erro;
     if (erro.name === 'AbortError') {
       throw new ErroIA(`A IA local demorou mais de ${Math.round(timeoutMs / 1000)}s para responder (tempo esgotado). Tente novamente.`, 504);
     }
@@ -62,23 +78,27 @@ async function postarJson(caminho, payload, mensagemModeloAusente) {
 }
 
 // Gera texto a partir de um prompt. Devolve { texto, modelo, tempo_ms }.
-// opcoes: temperature, num_predict e json (pede saída em JSON ao Ollama).
+// opcoes: temperature, num_predict, json (saída em JSON) e schema (JSON Schema: saída estruturada do Ollama).
 // Erros: 503 (Ollama fora do ar ou modelo ausente), 504 (timeout), 502 (resposta vazia/invalida).
 async function gerar(prompt, opcoes = {}) {
-  const { modelo } = configuracao();
+  const { modelo, keepAlive, numCtx } = configuracao();
   const inicio = Date.now();
   const corpo = await postarJson('/api/generate', {
     model: modelo,
     prompt,
     stream: false,
-    ...(opcoes.json ? { format: 'json' } : {}),
-    options: { temperature: opcoes.temperature ?? 0.3, ...(opcoes.num_predict ? { num_predict: opcoes.num_predict } : {}) },
+    keep_alive: keepAlive,
+    ...(opcoes.schema ? { format: opcoes.schema } : opcoes.json ? { format: 'json' } : {}),
+    options: { temperature: opcoes.temperature ?? 0.3, num_ctx: numCtx, ...(opcoes.num_predict ? { num_predict: opcoes.num_predict } : {}) },
   }, `${MSG_INDISPONIVEL} (modelo "${modelo}" não instalado: ollama pull ${modelo})`);
 
   const texto = corpo && typeof corpo.response === 'string' ? corpo.response.trim() : '';
   if (!texto) throw new ErroIA('A IA local retornou uma resposta vazia. Tente novamente.', 502);
 
-  return { texto, modelo: (corpo && corpo.model) || modelo, tempo_ms: Date.now() - inicio };
+  return {
+    texto, modelo: (corpo && corpo.model) || modelo, tempo_ms: Date.now() - inicio,
+    tokens: Number.isFinite(corpo && corpo.eval_count) ? corpo.eval_count : null,
+  };
 }
 
 // Gera o embedding (vetor numérico) de um texto com o modelo de embeddings (padrão nomic-embed-text).
@@ -86,7 +106,7 @@ async function gerar(prompt, opcoes = {}) {
 async function embedding(texto) {
   const modelo = modeloEmbedding();
   const inicio = Date.now();
-  const corpo = await postarJson('/api/embed', { model: modelo, input: texto },
+  const corpo = await postarJson('/api/embed', { model: modelo, input: texto, keep_alive: configuracao().keepAlive },
     `Modelo de embeddings "${modelo}" não instalado. Execute: ollama pull ${modelo}`);
   const vetor = corpo && Array.isArray(corpo.embeddings) ? corpo.embeddings[0] : null;
   if (!Array.isArray(vetor) || vetor.length === 0 || !vetor.every((n) => typeof n === 'number' && Number.isFinite(n))) {
@@ -101,7 +121,14 @@ function modeloEmbedding() {
 
 // Informa se o Ollama responde e se o modelo configurado esta instalado.
 async function status() {
-  const { url, modelo } = configuracao();
+  let url;
+  let modelo;
+  try {
+    ({ url, modelo } = configuracao());
+  } catch (erro) {
+    if (!(erro instanceof ErroIA)) throw erro;
+    return { disponivel: false, modelo: process.env.OLLAMA_MODEL || MODELO_PADRAO, modelo_instalado: false, modelo_embedding: modeloEmbedding(), embedding_instalado: false, url: null, mensagem: erro.message };
+  }
   try {
     const { resposta, corpo } = await requisitar('/api/tags', { method: 'GET' }, 5000, (r) => r.json());
     if (!resposta.ok) throw new Error('status http ' + resposta.status);
@@ -201,4 +228,4 @@ function promptPrazo({ titulo, severidade, plano, maximo_dias: maximo }) {
 
 const { neutralizarDelimitador } = require('./filtroIA');
 
-module.exports = { promptPrazo, promptSeveridade, gerar, embedding, modeloEmbedding, status, promptRecomendacao, promptPadroes, ErroIA, MSG_INDISPONIVEL };
+module.exports = { MODELO_PADRAO, configuracao, promptPrazo, promptSeveridade, gerar, embedding, modeloEmbedding, status, promptRecomendacao, promptPadroes, ErroIA, MSG_INDISPONIVEL };
