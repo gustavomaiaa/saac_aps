@@ -20,6 +20,10 @@ function conviteConfere(informado) {
 // Custo do bcrypt (hash/compare ASSÍNCRONOS: não bloqueiam o event loop)
 const BCRYPT_CUSTO = 10;
 
+// Hash de uma senha aleatória (nunca coincide com nada). Quando o e-mail não existe, o login compara a senha com ele
+// só para gastar o mesmo tempo do e-mail existente: sem isso, a resposta rápida revelaria quais e-mails estão cadastrados.
+const HASH_FALSO = bcrypt.hash(crypto.randomBytes(16).toString('hex'), BCRYPT_CUSTO);
+
 const router = express.Router();
 
 router.post('/cadastro', limitarCadastro, asyncHandler(async (req, res) => {
@@ -87,6 +91,7 @@ router.post('/login', limitarLogin, asyncHandler(async (req, res) => {
     const usuarioDb = db.prepare('SELECT * FROM usuarios WHERE email = ?').get(email);
 
     if (!usuarioDb) {
+      await bcrypt.compare(senha, await HASH_FALSO);
       registrarFalha(req);
       return res.status(401).json({ sucesso: false, erro: 'Email ou senha incorretos.' });
     }
