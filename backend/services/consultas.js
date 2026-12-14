@@ -3,6 +3,7 @@
 const db = require('../db');
 const relogio = require('./relogio');
 const regras = require('./regras');
+const { mesFortalezaSql } = require('./tempo');
 
 const ABERTOS_SQL = regras.STATUS_ABERTOS.map((s) => `'${s}'`).join(', ');
 const casePeso = (coluna) => `CASE ${coluna} ${Object.entries(regras.CONFIG.pesoSeveridade)
@@ -134,9 +135,9 @@ function indicadoresDashboard() {
     // abertos = achados criados no mês; resolvidos = marcados como Implementado no mês (horário de Fortaleza)
     por_mes: db.prepare(
       `SELECT mes, SUM(abertos) AS abertos, SUM(resolvidos) AS resolvidos FROM (
-         SELECT strftime('%Y-%m', criado_em, '-3 hours') AS mes, 1 AS abertos, 0 AS resolvidos FROM vw_achados_detalhados
+         SELECT ${mesFortalezaSql('criado_em')} AS mes, 1 AS abertos, 0 AS resolvidos FROM vw_achados_detalhados
          UNION ALL
-         SELECT strftime('%Y-%m', resolvido_em, '-3 hours'), 0, 1 FROM vw_achados_detalhados
+         SELECT ${mesFortalezaSql('resolvido_em')}, 0, 1 FROM vw_achados_detalhados
          WHERE status = 'Implementado' AND resolvido_em IS NOT NULL
        ) GROUP BY mes ORDER BY mes DESC LIMIT 12`
     ).all().reverse(),

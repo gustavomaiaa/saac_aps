@@ -12,6 +12,7 @@ const v = require('../services/validacao');
 const { SEVERIDADES } = require('../services/dominio');
 const regras = require('../services/regras');
 const relogio = require('../services/relogio');
+const { mesFortalezaSql } = require('../services/tempo');
 
 const router = express.Router();
 router.use(autenticarToken);
@@ -219,7 +220,7 @@ function calcularEstatisticas() {
       `SELECT nome, tipo, total_achados AS total FROM vw_resumo_orgaos
        WHERE total_achados >= 3 ORDER BY total_achados DESC, nome ASC`).all(),
     por_mes: mapa(db.prepare(
-      `SELECT strftime('%Y-%m', criado_em) AS chave, COUNT(*) AS total
+      `SELECT ${mesFortalezaSql('criado_em')} AS chave, COUNT(*) AS total
        FROM vw_achados_detalhados GROUP BY chave ORDER BY chave ASC`).all()),
   };
 }

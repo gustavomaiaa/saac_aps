@@ -15,4 +15,9 @@ function paraFortaleza(utc) {
   return Number.isNaN(d.getTime()) ? texto : formatadorIso.format(d);
 }
 
-module.exports = { FUSO, paraFortaleza };
+// Fragmento SQL que converte uma coluna UTC para o mês (AAAA-MM) em America/Fortaleza (UTC-3 fixo, sem horário de verão).
+// Usado pelo dashboard e pela análise de padrões da IA, para os dois agruparem os meses do mesmo jeito.
+// 'coluna' vem sempre do código (nunca de entrada do usuário).
+const mesFortalezaSql = (coluna) => `strftime('%Y-%m', ${coluna}, '-3 hours')`;
+
+module.exports = { FUSO, paraFortaleza, mesFortalezaSql };
