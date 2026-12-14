@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAAC - Pergunte ao SAAC</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <div class="icone">🔐</div>
+      <div><h1>SAAC</h1><p>Sistema de Achados de Auditoria e Conformidade</p></div>
+    </div>
+    <nav class="menu" id="menu"></nav>
+  </header>
+
+  <main class="conteudo conteudo-largo">
+    <div class="cabecalho-pagina">
+      <div>
+        <h2>Pergunte ao SAAC</h2>
+        <p>Pergunte em português sobre os dados do sistema. A IA local só <b>escolhe consultas prontas</b>: os números vêm do banco e cada resposta mostra as fontes.</p>
+      </div>
+    </div>
+
+    <section class="painel">
+      <div class="chat-sugestoes" id="chat-sugestoes">
+        <button type="button" class="btn btn-secundario btn-pequeno" data-q="Quantos achados críticos estão em aberto?">Quantos achados críticos estão em aberto?</button>
+        <button type="button" class="btn btn-secundario btn-pequeno" data-q="Quais são os achados atrasados?">Quais são os achados atrasados?</button>
+        <button type="button" class="btn btn-secundario btn-pequeno" data-q="Quais órgãos têm o pior índice de conformidade?">Quais órgãos têm o pior índice?</button>
+        <button type="button" class="btn btn-secundario btn-pequeno" data-q="Quantos planos de ação estão vencidos?">Quantos planos estão vencidos?</button>
+        <button type="button" class="btn btn-secundario btn-pequeno" data-q="Como evoluíram os achados por mês?">Evolução por mês</button>
+      </div>
+      <div class="chat-mensagens" id="chat-mensagens" aria-live="polite">
+        <p class="ia-meta" id="chat-vazio">Nenhuma pergunta ainda. Escolha uma sugestão ou digite a sua.</p>
+      </div>
+      <form id="chat-form" class="chat-form" autocomplete="off">
+        <input type="text" id="chat-pergunta" maxlength="300" placeholder="Ex.: quantos achados atrasados tem a Prefeitura?" aria-label="Pergunta" />
+        <button class="btn btn-principal" id="chat-enviar" type="submit">Perguntar</button>
+      </form>
+      <div class="ajuda"><span id="chat-contador">0</span> / 300 caracteres. A pergunta não é guardada: só o tipo de consulta e o tempo de resposta.</div>
+      <p class="ia-aviso">⚠️ Gerado por IA, revise: confira as fontes de cada resposta.</p>
+    </section>
+  </main>
+  <script src="js/config.js"></script>
+  <script src="js/perguntar.js"></script>
+</body>
+</html>

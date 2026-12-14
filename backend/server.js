@@ -24,6 +24,7 @@ const auditoriasRoutes = require('./routes/auditorias');
 const dashboardRoutes = require('./routes/dashboard');
 const iaRoutes = require('./routes/ia');
 const iaImportacaoRoutes = require('./routes/iaImportacao');
+const iaPerguntasRoutes = require('./routes/iaPerguntas');
 const planosRoutes = require('./routes/planos');
 const { rotaNaoEncontrada, tratadorGlobal } = require('./middleware/erros');
 
@@ -52,6 +53,7 @@ app.use('/api/auditorias', auditoriasRoutes);
 app.use('/api/achados', achadosRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/ia/importar', iaImportacaoRoutes);
+app.use('/api/ia/perguntar', iaPerguntasRoutes);
 app.use('/api/ia', iaRoutes);
 app.use('/api', planosRoutes); // /api/achados/:id/planos e /api/planos/:id
 
