@@ -6,6 +6,7 @@ const ia = require('../services/ia');
 const padroes = require('../services/padroes');
 const semelhantes = require('../services/semelhantes');
 const filtroIA = require('../services/filtroIA');
+const classificador = require('../services/classificador');
 const { ErroValidacao, asyncHandler } = require('../middleware/erros');
 const { limitarIAGeracao, limitarIASemelhantes } = require('../middleware/limiteTaxa');
 const v = require('../services/validacao');
@@ -31,10 +32,11 @@ function responderErro(res, erro, contexto) {
   return res.status(500).json({ sucesso: false, erro: 'Erro interno ao usar a IA local.' });
 }
 
-function registrarUso({ usuarioId, tipo, achadoId, modelo, tempoMs }) {
+// `detalhe`: métricas do uso em JSON (modo, concordância, tempos...). Nunca guarda o texto digitado pelo usuário.
+function registrarUso({ usuarioId, tipo, achadoId, modelo, tempoMs, detalhe }) {
   const r = db.prepare(
-    'INSERT INTO ia_uso (usuario_id, tipo, achado_id, modelo, tempo_ms) VALUES (?, ?, ?, ?, ?)'
-  ).run(usuarioId, tipo, achadoId || null, modelo, tempoMs);
+    'INSERT INTO ia_uso (usuario_id, tipo, achado_id, modelo, tempo_ms, detalhe) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(usuarioId, tipo, achadoId || null, modelo, tempoMs, detalhe ? JSON.stringify(detalhe) : null);
   return Number(r.lastInsertRowid);
 }
 
@@ -89,30 +91,12 @@ router.post('/recomendacao', limitarIAGeracao, asyncHandler(async (req, res) => 
 
 // --- Severidade sugerida ---
 
-// Extrai {severidade, justificativa} do texto do modelo com parse seguro; null se inválido
-function interpretarSeveridade(texto, textoDoAchado) {
-  let obj = null;
-  try { obj = JSON.parse(texto); } catch (e) {
-    const trecho = texto.match(/\{[\s\S]*\}/);
-    if (trecho) { try { obj = JSON.parse(trecho[0]); } catch (e2) { obj = null; } }
-  }
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
-  const severidade = typeof obj.severidade === 'string' ? obj.severidade.trim() : '';
-  if (!SEVERIDADES_VALIDAS.includes(severidade)) return null;
-
-  // Justificativa: no máximo 2 frases, sem leis/artigos e sem números ausentes do texto do achado
-  let justificativa = typeof obj.justificativa === 'string' ? obj.justificativa.trim() : '';
-  justificativa = justificativa.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
-  if (filtroIA.avaliar(justificativa, textoDoAchado).invalido) {
-    justificativa = filtroIA.MSG_JUSTIFICATIVA_OMITIDA;
-  } else if (!justificativa) {
-    justificativa = 'O modelo não apresentou justificativa.';
-  }
-  return { severidade, justificativa };
-}
-
+// Classificador híbrido (Sprint VI): kNN por embeddings + LLM com exemplos dinâmicos + validação e combinação em código.
+// O contrato anterior (severidade, justificativa, modelo, tempo_ms, base_utilizada, uso_id) continua; os campos novos são
+// confianca, concordancia, alerta, knn, evidencias, modo e confianca_modelo.
 router.post('/severidade', limitarIAGeracao, asyncHandler(async (req, res) => {
   let base_utilizada;
+  let achadoId = null;
   try {
     const corpo = v.corpoJson(req);
     v.exigir(corpo, ['titulo', 'descricao'], 'Título e descrição são obrigatórios.');
@@ -120,22 +104,67 @@ router.post('/severidade', limitarIAGeracao, asyncHandler(async (req, res) => {
       titulo: v.texto(corpo.titulo, 'O título', { max: 200 }),
       descricao: v.texto(corpo.descricao, 'A descrição', { max: 4000, multilinha: true }),
     };
+    if (corpo.achado_id !== undefined && corpo.achado_id !== null) achadoId = v.inteiroPositivo(corpo.achado_id, 'achado_id');
   } catch (erro) {
     return responderErro(res, erro, 'severidade sugerida');
   }
   try {
-    const r = await ia.gerar(ia.promptSeveridade(base_utilizada.titulo, base_utilizada.descricao),
-      { temperature: 0.2, num_predict: 200, json: true });
-    const resultado = interpretarSeveridade(r.texto, `${base_utilizada.titulo} ${base_utilizada.descricao}`);
-    if (!resultado) {
+    // 1) vizinhos: se os embeddings estiverem indisponíveis, segue só com o modelo (modo "llm")
+    let vizinhos = [];
+    let tempoEmbedding = 0;
+    let avisoEmbedding = null;
+    try {
+      const e = await ia.embedding(semelhantes.textoDoAchado(base_utilizada.titulo, base_utilizada.descricao));
+      tempoEmbedding = e.tempo_ms;
+      vizinhos = classificador.vizinhosMaisProximos(e.vetor, semelhantes.corpusClassificado(), { excluirId: achadoId });
+    } catch (erroEmbedding) {
+      if (!(erroEmbedding instanceof ia.ErroIA)) throw erroEmbedding;
+      avisoEmbedding = 'Achados parecidos indisponíveis (modelo de embeddings fora do ar): a sugestão usa só o modelo.';
+    }
+    const knn = classificador.votoPonderado(vizinhos);
+
+    // 2) LLM com os critérios e os vizinhos como exemplos; saída estruturada (JSON Schema)
+    const r = await ia.gerar(classificador.promptClassificacao(base_utilizada.titulo, base_utilizada.descricao, vizinhos),
+      { temperature: 0.1, num_predict: 250, schema: classificador.SCHEMA_SEVERIDADE });
+    const llm = classificador.interpretarSaida(r.texto, `${base_utilizada.titulo} ${base_utilizada.descricao}`);
+    if (!llm) {
       return res.status(502).json({
         sucesso: false,
         erro: `A IA devolveu uma severidade inválida (esperado: ${SEVERIDADES_VALIDAS.join(', ')}). Escolha a severidade manualmente.`,
       });
     }
-    const usoId = registrarUso({ usuarioId: req.usuario.id, tipo: 'severidade', modelo: r.modelo, tempoMs: r.tempo_ms });
+
+    // 3) combinação feita em código: severidade do LLM, concordância com o kNN e confiança final
+    const final = classificador.combinar(llm, knn);
+    const evidencias = vizinhos.map((n) => ({
+      id: n.id, titulo: n.titulo, severidade: n.severidade, similaridade: Number(n.similaridade.toFixed(4)), percentual: Math.round(n.similaridade * 100),
+    }));
+    const tempoTotal = r.tempo_ms + tempoEmbedding;
+    const modo = knn ? 'hibrido' : 'llm';
+    const usoId = registrarUso({
+      usuarioId: req.usuario.id, tipo: 'severidade', modelo: r.modelo, tempoMs: tempoTotal, achadoId,
+      detalhe: {
+        modo, concordancia: final.concordancia, confianca: final.confianca, confianca_modelo: llm.confianca_modelo,
+        severidade_ia: llm.severidade, severidade_knn: knn ? knn.severidade : null, vizinhos: evidencias.map((e) => e.id),
+        tempo_llm_ms: r.tempo_ms, tempo_embedding_ms: tempoEmbedding, tokens: r.tokens,
+      },
+    });
     return res.status(200).json({
-      sucesso: true, ...resultado, modelo: r.modelo, tempo_ms: r.tempo_ms, base_utilizada, uso_id: usoId,
+      sucesso: true,
+      severidade: llm.severidade,
+      justificativa: llm.justificativa,
+      confianca: final.confianca,
+      confianca_modelo: llm.confianca_modelo,
+      concordancia: final.concordancia,
+      alerta: final.alerta,
+      aviso_base: final.aviso_base || avisoEmbedding,
+      knn: knn ? { severidade: knn.severidade, pontuacoes: knn.pontuacoes, k: classificador.K_VIZINHOS } : null,
+      evidencias,
+      modo,
+      modelo: r.modelo,
+      tempo_ms: tempoTotal,
+      base_utilizada,
+      uso_id: usoId,
     });
   } catch (erro) {
     return responderErro(res, erro, 'severidade sugerida');

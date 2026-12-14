@@ -39,6 +39,11 @@ function criar() {
         if (estado.modo === 'lento') {
           return setTimeout(() => responder(200, { model: json.model, response: 'tarde demais' }), estado.atrasoMs);
         }
+        if (estado.respostaFn) {
+          let texto;
+          try { texto = estado.respostaFn(json); } catch (e) { return responder(500, { error: String(e.message) }); }
+          return responder(200, { model: json.model, response: texto, eval_count: 20 });
+        }
         return responder(200, { model: json.model, response: estado.resposta || 'Recomendação de teste: revisar os controles internos e formalizar o processo.' });
       }
       return responder(404, { error: 'rota desconhecida' });

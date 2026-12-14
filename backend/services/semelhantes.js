@@ -2,6 +2,7 @@
 // Os vetores ficam na tabela achados_embedding; nada sai da máquina.
 const db = require('../db');
 const ia = require('./ia');
+const { cosseno, textoDoAchado } = require('./vetores');
 
 // Limiar mínimo para listar um achado como "parecido" (padrão 0,80) e limiar de "possível duplicidade" (padrão 0,90)
 function limiarSemelhante() {
@@ -13,23 +14,7 @@ function limiarDuplicidade() {
   return n > 0 && n <= 1 ? n : 0.9;
 }
 
-// Similaridade do cosseno entre dois vetores (0 se tamanhos diferentes ou vetor nulo)
-function cosseno(a, b) {
-  if (!Array.isArray(a) || !Array.isArray(b) || a.length === 0 || a.length !== b.length) return 0;
-  let produto = 0; let na = 0; let nb = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    produto += a[i] * b[i];
-    na += a[i] * a[i];
-    nb += b[i] * b[i];
-  }
-  if (na === 0 || nb === 0) return 0;
-  return produto / (Math.sqrt(na) * Math.sqrt(nb));
-}
 
-// Texto que representa o achado no espaço de embeddings (mesmo formato para achados e consultas)
-function textoDoAchado(titulo, descricao) {
-  return `search_document: ${String(titulo).trim()}. ${String(descricao).trim()}`;
-}
 
 function guardarEmbedding(achadoId, vetor, modelo) {
   db.prepare(
@@ -99,6 +84,14 @@ async function buscarSemelhantes(titulo, descricao, opcoes = {}) {
   };
 }
 
+// Achados ativos que já têm embedding (e, portanto, severidade definida por um auditor): base do kNN do classificador
+function corpusClassificado() {
+  return db.prepare(
+    `SELECT a.id, a.titulo, a.descricao, a.severidade, e.vetor
+     FROM achados_embedding e JOIN achados a ON a.id = e.achado_id WHERE a.excluido_em IS NULL`
+  ).all().map((l) => ({ ...l, vetor: JSON.parse(l.vetor) }));
+}
+
 // Gera embeddings dos achados ativos que ainda não têm (ou de todos, com { todos: true }).
 // Usado por `npm run embeddings` e pelo seed. Devolve { gerados, falhas, total, erro }.
 async function reindexar({ todos = false } = {}) {
@@ -123,5 +116,5 @@ async function reindexar({ todos = false } = {}) {
 
 module.exports = {
   cosseno, textoDoAchado, atualizarEmbedding, atualizarEmbeddingEmSegundoPlano, removerEmbedding,
-  buscarSemelhantes, reindexar, limiarSemelhante, limiarDuplicidade,
+  buscarSemelhantes, reindexar, corpusClassificado, limiarSemelhante, limiarDuplicidade,
 };

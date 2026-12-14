@@ -413,7 +413,7 @@ document.getElementById('btn-sugerir-sev').addEventListener('click', async () =>
   btn.disabled = true;
   document.getElementById('sev-carregando').style.display = 'block';
   try {
-    const { ok, dados } = await api('/ia/severidade', { method: 'POST', body: JSON.stringify({ titulo, descricao }) });
+    const { ok, dados } = await api('/ia/severidade', { method: 'POST', body: JSON.stringify({ titulo, descricao, ...(document.getElementById('achado-id').value ? { achado_id: Number(document.getElementById('achado-id').value) } : {}) }) });
     document.getElementById('sev-carregando').style.display = 'none';
     if (!ok) {
       erroEl.style.display = 'block';
@@ -427,6 +427,7 @@ document.getElementById('btn-sugerir-sev').addEventListener('click', async () =>
     document.getElementById('sev-valor').textContent = dados.severidade;
     document.getElementById('sev-justificativa').textContent = dados.justificativa;
     document.getElementById('sev-meta').textContent = `Modelo: ${dados.modelo} · Tempo de resposta: ${(dados.tempo_ms / 1000).toFixed(1)}s · Base: título e descrição informados`;
+    mostrarEvidenciasSeveridade(dados);
     document.getElementById('sev-resultado').style.display = 'block';
   } catch (e) {
     document.getElementById('sev-carregando').style.display = 'none';
@@ -436,6 +437,22 @@ document.getElementById('btn-sugerir-sev').addEventListener('click', async () =>
     btn.disabled = false;
   }
 });
+
+// Híbrido (Sprint VI): confiança final, alerta de divergência e achados parecidos usados como evidência
+const ROTULO_CONFIANCA = { alta: 'Confiança ALTA (a IA e os achados parecidos concordam)', media: 'Confiança MÉDIA', baixa: 'Confiança BAIXA (a IA e os achados parecidos divergem)' };
+function mostrarEvidenciasSeveridade(dados) {
+  const conf = document.getElementById('sev-confianca');
+  conf.textContent = ROTULO_CONFIANCA[dados.confianca] || '';
+  conf.className = `sev-confianca sev-confianca-${dados.confianca || 'media'}`;
+  const alerta = document.getElementById('sev-alerta');
+  const texto = dados.alerta || dados.aviso_base || '';
+  alerta.style.display = texto ? 'block' : 'none';
+  alerta.textContent = texto ? `⚠️ ${texto}` : '';
+  const evidencias = dados.evidencias || [];
+  document.getElementById('sev-evidencias-box').style.display = evidencias.length ? 'block' : 'none';
+  document.getElementById('sev-evidencias').innerHTML = evidencias.map((e) => `
+    <li><a href="achados.html?achado=${e.id}" target="_blank" rel="noopener">${esc(e.titulo)}</a> — <b>${esc(e.severidade)}</b> · ${e.percentual}% parecido</li>`).join('');
+}
 
 function decidirSeveridade(resultado) {
   if (usoSevAtual) api(`/ia/uso/${usoSevAtual}/resultado`, { method: 'POST', body: JSON.stringify({ resultado }) }).catch(() => {});

@@ -81,7 +81,9 @@ async function postarJson(caminho, payload, mensagemModeloAusente) {
 // opcoes: temperature, num_predict, json (saída em JSON) e schema (JSON Schema: saída estruturada do Ollama).
 // Erros: 503 (Ollama fora do ar ou modelo ausente), 504 (timeout), 502 (resposta vazia/invalida).
 async function gerar(prompt, opcoes = {}) {
-  const { modelo, keepAlive, numCtx } = configuracao();
+  const cfg = configuracao();
+  const { keepAlive, numCtx } = cfg;
+  const modelo = opcoes.modelo || cfg.modelo; // opcoes.modelo: usado só pelo benchmark manual (comparar modelos)
   const inicio = Date.now();
   const corpo = await postarJson('/api/generate', {
     model: modelo,

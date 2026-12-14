@@ -43,7 +43,10 @@ test('severidade: resposta válida devolve severidade, justificativa, modelo e t
   assert.strictEqual(r.corpo.modelo, 'llama3.2:3b');
   assert.strictEqual(typeof r.corpo.tempo_ms, 'number');
   assert.ok(r.corpo.uso_id);
-  assert.strictEqual(ultima('/api/generate').format, 'json', 'pede saída em JSON ao Ollama');
+  const formato = ultima('/api/generate').format;
+  assert.strictEqual(formato.type, 'object', 'pede saída estruturada (JSON Schema) ao Ollama');
+  assert.deepStrictEqual(formato.properties.severidade.enum, ['Crítico', 'Alto', 'Médio', 'Baixo']);
+  assert.deepStrictEqual(formato.required, ['severidade', 'justificativa', 'confianca']);
   assert.match(ultima('/api/generate').prompt, /não cite leis, decretos, artigos, normas nem números/);
   const uso = h.db.prepare('SELECT tipo FROM ia_uso WHERE id = ?').get(r.corpo.uso_id);
   assert.strictEqual(uso.tipo, 'severidade');

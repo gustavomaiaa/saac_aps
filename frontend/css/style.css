@@ -273,3 +273,7 @@ a.card-total { text-decoration: none; display: block; color: inherit; }
 .lista-vinculo { max-height: 260px; overflow: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
 .lista-vinculo label { display: flex; gap: 8px; align-items: center; padding: 4px 0; font-size: 13.5px; cursor: pointer; }
 .lista-vinculo input { width: auto; }
+.sev-confianca { font-size: 12.5px; font-weight: 700; margin: 4px 0; }
+.sev-confianca-alta { color: #166534; }
+.sev-confianca-media { color: #92400e; }
+.sev-confianca-baixa { color: #991b1b; }

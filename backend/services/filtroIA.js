@@ -28,7 +28,7 @@ function limitarTamanho(texto, max) {
 
 // Remove do texto do usuário qualquer tag <achado> / </achado> (impede "fechar" o bloco de dados dentro do prompt)
 function neutralizarDelimitador(texto) {
-  return String(texto).replace(/<\s*\/?\s*achado\s*>/gi, '');
+  return String(texto).replace(/<\s*\/?\s*(achado|exemplo|texto|relatorio|pergunta)\b[^>]*>/gi, '');
 }
 
 module.exports = {
