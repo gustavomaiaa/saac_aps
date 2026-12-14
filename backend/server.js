@@ -25,6 +25,7 @@ const iaRoutes = require('./routes/ia');
 const planosRoutes = require('./routes/planos');
 const { rotaNaoEncontrada, tratadorGlobal } = require('./middleware/erros');
 
+const { linhasDeInicio } = require('./services/banner');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -60,13 +61,7 @@ app.use(tratadorGlobal);
 
 // Só abre a porta quando executado diretamente (os testes importam o app sem listen)
 if (require.main === module) app.listen(PORT, () => {
-  console.log(`\n🔐 SAAC API rodando em http://localhost:${PORT}`);
-  console.log(`   Health check: http://localhost:${PORT}/api/health`);
-  console.log(`   Auth:         POST /api/auth/cadastro | POST /api/auth/login | GET /api/auth/verify`);
-  console.log(`   Orgaos:       POST/GET /api/orgaos | GET/PUT/DELETE /api/orgaos/:id`);
-  console.log(`   Dashboard:    GET /api/dashboard`);
-  console.log(`   IA local:     GET /api/ia/status | POST /api/ia/recomendacao | GET /api/ia/padroes | GET /api/ia/metricas`);
-  console.log(`   Achados:      POST/GET /api/achados | GET/PUT/DELETE /api/achados/:id\n`);
+  linhasDeInicio(PORT).forEach((linha) => console.log(linha));
 });
 
 module.exports = app;
