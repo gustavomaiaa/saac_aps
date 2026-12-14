@@ -2,6 +2,7 @@
 // Usa o modulo nativo node:sqlite (embutido no Node.js >= 22.5),
 // sem dependencia nativa (sem compilador C++ necessario).
 const path = require('path');
+const { normalizarBusca } = require('./services/texto');
 
 let DatabaseSync;
 try {
@@ -20,6 +21,13 @@ const db = new DatabaseSync(dbPath);
 
 // Garante integridade referencial (FK) entre achados e orgaos/usuarios
 db.exec('PRAGMA foreign_keys = ON;');
+
+// Busca sem acento e sem diferença de maiúsculas: o LIKE do SQLite só ignora a caixa de letras ASCII, então o texto é
+// normalizado por uma função do próprio banco (normalizar_busca). Assim vale para os registros já existentes e para
+// qualquer caminho de gravação (criar, editar, desfazer, seed), sem coluna extra para manter em dia.
+// db.function existe a partir do Node 22.13; antes disso a busca volta a ser a comparação simples do LIKE.
+db.buscaNormalizada = typeof db.function === 'function';
+if (db.buscaNormalizada) db.function('normalizar_busca', { deterministic: true }, (texto) => normalizarBusca(texto));
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS usuarios (

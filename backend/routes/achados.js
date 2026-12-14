@@ -12,6 +12,7 @@ const regras = require('../services/regras');
 const relogio = require('../services/relogio');
 const consultas = require('../services/consultas');
 const { paraFortaleza } = require('../services/tempo');
+const { normalizarBusca } = require('../services/texto');
 
 const router = express.Router();
 router.use(autenticarToken);
@@ -101,9 +102,11 @@ function montarFiltros(query) {
   if (f.status !== undefined) { condicoes.push('status = ?'); parametros.push(f.status); }
   if (f.severidade !== undefined) { condicoes.push('severidade = ?'); parametros.push(f.severidade); }
   if (f.q !== undefined) {
-    // escapa % e _ para que sejam buscados literalmente
-    const termo = '%' + f.q.replace(/[\\%_]/g, '\\$&') + '%';
-    condicoes.push("(titulo LIKE ? ESCAPE '\\' OR descricao LIKE ? ESCAPE '\\')");
+    // Sem acento e sem diferença de maiúsculas (normalizar_busca, definida em db.js); % e _ são buscados literalmente
+    const normalizado = db.buscaNormalizada ? normalizarBusca(f.q) : f.q;
+    const termo = '%' + normalizado.replace(/[\\%_]/g, '\\$&') + '%';
+    const coluna = (nome) => (db.buscaNormalizada ? `normalizar_busca(${nome})` : nome);
+    condicoes.push(`(${coluna('titulo')} LIKE ? ESCAPE '\\' OR ${coluna('descricao')} LIKE ? ESCAPE '\\')`);
     parametros.push(termo, termo);
   }
   if (f.atrasados) {
