@@ -224,8 +224,8 @@ funcionando e a IA informa "IA local indisponível. Verifique se o Ollama está 
 
 ## 7. Como rodar
 
-Requisitos: **Node.js 22.5+** (módulo `node:sqlite`) e, para a IA, o **Ollama**. O CI valida o projeto no **Node 22**
-(`npm ci` + `npm test`, 206 testes), e o desenvolvimento local foi feito no Node 24.
+Requisitos: **Node.js 22.5+** (módulo `node:sqlite`; a partir do **22.13** a busca de achados ignora acentos, veja a seção 13) e, para a IA, o **Ollama**. O CI valida o projeto no **Node 22**
+(`npm ci` + `npm test`, 228 testes), e o desenvolvimento local foi feito no Node 24.
 
 ### 7.1 Ollama (IA local)
 
@@ -337,7 +337,7 @@ Todas as rotas, exceto cadastro/login/health, exigem `Authorization: Bearer <tok
 | POST | `/api/auth/login` | Login (`429` após 5 falhas em 15 min por IP) |
 | GET | `/api/auth/verify` | Valida o token e devolve o usuário |
 | POST / GET | `/api/orgaos` | Criar (**somente admin**) / listar órgãos |
-| GET / PUT / DELETE | `/api/orgaos/:id` | Detalhe / editar e excluir (**somente admin**; `409` se tiver achados ativos) |
+| GET / PUT / DELETE | `/api/orgaos/:id` | Detalhe / editar e excluir (**somente admin**; `409` se tiver achados ativos). Sem achado nenhum, o órgão é apagado; se só restam achados já excluídos, ele é removido logicamente (some das listas e o histórico fica) |
 | GET | `/api/orgaos/ranking` | Órgãos ordenados pelo índice de conformidade |
 | GET | `/api/orgaos/:id/detalhe` | Indicadores, achados abertos por risco e linha do tempo |
 | GET / POST | `/api/achados/:id/planos` | Listar (com progresso) / criar plano de ação |
@@ -350,7 +350,7 @@ Todas as rotas, exceto cadastro/login/health, exigem `Authorization: Bearer <tok
 | PUT | `/api/achados/:id` | Editar (snapshot + auditoria) — criador ou admin. Aceita `versao` e `motivo`; `409` para versão desatualizada ou transição inválida |
 | DELETE | `/api/achados/:id` | Exclusão lógica — criador ou admin |
 | GET | `/api/achados/:id/historico` | Histórico de edições (`rotulo`, `criado_em`) |
-| POST | `/api/achados/:id/desfazer` | Desfaz a última edição (`409 "Nada a desfazer."`) |
+| POST | `/api/achados/:id/desfazer` | Desfaz a última edição (`409` se não há o que desfazer, se voltaria a Implementado com planos pendentes ou se o órgão daquele estado foi removido) |
 | GET | `/api/achados/:id/auditoria` | Trilha de auditoria (quem, ação, quando, antes/depois, campos alterados) |
 | GET | `/api/dashboard` | Totais, por severidade e status, top 5 órgãos, atrasados, taxa e tempo de resolução, planos vencidos, mensal |
 | GET | `/api/ia/status` | Ollama no ar? Modelo instalado? |
@@ -508,6 +508,10 @@ respondem 404 em JSON. O servidor **não inicia sem `JWT_SECRET`**.
 
 ## 13. Limitações conhecidas
 
+O resultado da auditoria final (bugs corrigidos e o que ficou como limitação) está em [docs/AUDITORIA_FINAL.md](docs/AUDITORIA_FINAL.md), seção "Estado após correções".
+
+- **Desempenho com milhares de achados:** a pontuação de risco é calculada em SQL a cada listagem e o `node:sqlite` é síncrono. Com a demonstração (12 achados) tudo é instantâneo; com 5.000 achados a listagem por risco, a última página, o CSV e o dashboard levam de 0,4 a 1,4 s, e se quase todos forem do mesmo órgão a primeira página chega a cerca de 8 s, atrasando as demais requisições. Para volumes assim seria preciso materializar o risco (ver a auditoria final).
+- A busca de achados ignora maiúsculas e acentos ("licitacao" acha "Licitação") a partir do Node 22.13; nas versões 22.5 a 22.12 ela volta a diferenciar acentos.
 - A IA (modelo 3B) **pode errar e pode ser influenciada por instruções escondidas no texto do achado** (*prompt injection*): a delimitação do texto e os filtros reduzem o risco, mas a severidade sugerida ainda pode ser manipulada — por isso é só uma sugestão que o auditor confirma. Sempre revisar. A validação da análise de padrões é lexical (números, citações, vocabulário), não semântica; o modelo tende a repetir os fatos quase literalmente.
 - A similaridade por embeddings tem "ruído de fundo": com o limiar padrão (0,80) ainda podem aparecer achados só vagamente relacionados; ajuste `SEMELHANTES_LIMIAR`. A busca compara com todos os vetores em JavaScript (adequado para até alguns milhares de achados).
 - Os limites de taxa ficam **em memória**: reiniciam com o servidor e não são compartilhados entre instâncias; atrás de um proxy reverso é preciso configurar `trust proxy` (senão todos os usuários aparecem com o IP do proxy).

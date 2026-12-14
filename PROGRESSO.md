@@ -58,9 +58,20 @@
 - [x] Milestone e issues no GitHub (#28 a #37)
 - [x] Máquina de estados, SLA, pontuação de risco, índice de conformidade, progresso dos planos, indicadores e prazo sugerido por IA
 - [x] Migração automática do banco existente e `npm run demo`
-- [x] 206 testes; verificação do fluxo no navegador com prints em `docs/prints/sprint5-*.png`
+- [x] 206 testes (228 após as correções da auditoria final); verificação do fluxo no navegador com prints em `docs/prints/sprint5-*.png`
 - [x] Roteiro do vídeo ([docs/VIDEO_SPRINT_V.md](docs/VIDEO_SPRINT_V.md)) e entrega ([docs/ENTREGA_SPRINT_V.md](docs/ENTREGA_SPRINT_V.md))
 - [ ] Gravar o vídeo e publicar o link no Classroom
+
+## Correções da auditoria final (docs/AUDITORIA_FINAL.md) — branch `fix/auditoria-final`
+- [x] Dependências: `body-parser` 1.20.9 e `qs` 6.16.3, `npm audit` sem vulnerabilidades
+- [x] Desfazer recusado com 409 quando o órgão do estado anterior foi removido (lógica ou fisicamente)
+- [x] Padrões da IA agrupam o mês em America/Fortaleza, igual ao dashboard
+- [x] Busca de achados sem acento e sem diferença de maiúsculas (`normalizar_busca`)
+- [x] Login com o mesmo tempo para e-mail existente e inexistente
+- [x] `/api/health` com a versão do `package.json`; banner de inicialização completo
+- [x] README: limitações, exclusão de órgão e requisito de Node
+- [x] 228 testes, cada correção com um teste que falha sem ela
+- Limitação conhecida (não alterada): desempenho com milhares de achados (ver "Estado após correções" na auditoria)
 
 ### Testes antigos ajustados por mudança de regra
 - `achados-validacao` e `dashboard`: não é mais possível ir direto de *Em aberto* a *Implementado* nem criar um achado já implementado.
