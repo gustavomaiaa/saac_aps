@@ -3,12 +3,14 @@
 const express = require('express');
 const db = require('../db');
 const autenticarToken = require('../middleware/auth');
-const { tratarErro, ErroRegra } = require('../middleware/erros');
+const { tratarErro, ErroRegra, ErroValidacao } = require('../middleware/erros');
 const { Achado, persistencia } = require('../memento/achado');
 const auditoria = require('../services/auditoria');
 const semelhantes = require('../services/semelhantes');
 const v = require('../services/validacao');
 const regras = require('../services/regras');
+const regrasAud = require('../services/regrasAuditoria');
+const { montarCsv } = require('../services/csv');
 const relogio = require('../services/relogio');
 const consultas = require('../services/consultas');
 const { paraFortaleza } = require('../services/tempo');
@@ -62,6 +64,14 @@ function detalhar(id) {
   };
 }
 
+// Confere o vínculo de um achado com uma auditoria (existe, é do mesmo órgão, não está encerrada). Devolve a auditoria.
+function auditoriaParaVinculo(auditoriaId, orgaoId) {
+  const aud = db.prepare('SELECT id, orgao_id, status FROM auditorias WHERE id = ? AND excluido = 0').get(auditoriaId);
+  if (!aud) throw new ErroValidacao('Auditoria informada não existe.');
+  regrasAud.validarVinculo(aud, orgaoId);
+  return aud;
+}
+
 router.post('/', (req, res) => {
   try {
     const corpo = v.corpoJson(req);
@@ -76,15 +86,20 @@ router.post('/', (req, res) => {
       throw new ErroRegra(`Um achado novo só pode começar como ${regras.STATUS_ABERTOS.join(' ou ')}.`);
     }
 
+    // Sprint VI: vínculo opcional com uma auditoria (mesmo órgão, ainda não encerrada)
+    const auditoriaId = dados.auditoria_id ?? null;
+    if (auditoriaId !== null) auditoriaParaVinculo(auditoriaId, dados.orgao_id);
+
     const criadoEm = relogio.agoraSql();
     const resultado = db.prepare(
-      `INSERT INTO achados (titulo, descricao, severidade, status, orgao_id, criado_por_id, recomendacao, criado_em, prazo_limite)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO achados (titulo, descricao, severidade, status, orgao_id, criado_por_id, recomendacao, criado_em, prazo_limite, auditoria_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(dados.titulo, dados.descricao, dados.severidade, dados.status, dados.orgao_id, req.usuario.id, dados.recomendacao ?? null,
-      criadoEm, regras.prazoLimite(dados.severidade, criadoEm));
+      criadoEm, regras.prazoLimite(dados.severidade, criadoEm), auditoriaId);
 
     const achado = detalhar(Number(resultado.lastInsertRowid));
     auditoria.registrar({ usuarioId: req.usuario.id, acao: 'criar', entidadeId: achado.id, depois: auditoria.estadoAchado(achado) });
+    if (auditoriaId !== null) auditoria.registrarVinculo({ usuarioId: req.usuario.id, auditoriaId, achadoId: achado.id, de: null, para: auditoriaId });
     semelhantes.atualizarEmbeddingEmSegundoPlano(achado.id); // não bloqueia nem falha se a IA estiver fora
 
     return res.status(201).json({ sucesso: true, mensagem: 'Achado cadastrado com sucesso!', achado });
@@ -101,6 +116,8 @@ function montarFiltros(query) {
   if (f.orgao_id !== undefined) { condicoes.push('orgao_id = ?'); parametros.push(f.orgao_id); }
   if (f.status !== undefined) { condicoes.push('status = ?'); parametros.push(f.status); }
   if (f.severidade !== undefined) { condicoes.push('severidade = ?'); parametros.push(f.severidade); }
+  if (f.auditoria_id === 'sem') condicoes.push('auditoria_id IS NULL');
+  else if (f.auditoria_id !== undefined) { condicoes.push('auditoria_id = ?'); parametros.push(f.auditoria_id); }
   if (f.q !== undefined) {
     // Sem acento e sem diferença de maiúsculas (normalizar_busca, definida em db.js); % e _ são buscados literalmente
     const normalizado = db.buscaNormalizada ? normalizarBusca(f.q) : f.q;
@@ -133,13 +150,6 @@ router.get('/', (req, res) => {
   }
 });
 
-// Escapa uma célula de CSV (separador ';'). Também neutraliza "injeção de fórmula" do Excel (=, +, -, @).
-function celulaCsv(valor) {
-  let texto = valor === null || valor === undefined ? '' : String(valor);
-  if (/^[=+\-@\t\r]/.test(texto)) texto = `'${texto}`;
-  return /[;"\r\n]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
-}
-
 // Exportação CSV (UTF-8 com BOM, separador ';'), respeitando os mesmos filtros da listagem
 // IMPORTANTE: declarada antes de '/:id' para não ser confundida com um id.
 router.get('/exportar.csv', (req, res) => {
@@ -147,12 +157,12 @@ router.get('/exportar.csv', (req, res) => {
     const { whereSql, parametros, ordem } = montarFiltros(req.query);
     const achados = consultas.listarAchados(whereSql, parametros, { ordem });
 
-    const cabecalho = ['ID', 'Título', 'Descrição', 'Severidade', 'Status', 'Recomendação', 'Órgão', 'Criado por', 'Criado em', 'Prazo limite', 'Dias de atraso'];
+    const cabecalho = ['ID', 'Título', 'Descrição', 'Severidade', 'Status', 'Recomendação', 'Órgão', 'Criado por', 'Criado em', 'Prazo limite', 'Dias de atraso', 'Auditoria'];
     const linhas = achados.map((a) => [
       a.id, a.titulo, a.descricao, a.severidade, a.status, a.recomendacao, a.orgao_nome, a.criado_por_nome, paraFortaleza(a.criado_em),
-      a.prazo_limite ? a.prazo_limite.split('-').reverse().join('/') : '', a.dias_atraso,
-    ].map(celulaCsv).join(';'));
-    const csv = '﻿' + [cabecalho.join(';'), ...linhas].join('\r\n') + '\r\n';
+      a.prazo_limite ? a.prazo_limite.split('-').reverse().join('/') : '', a.dias_atraso, a.auditoria_titulo,
+    ]);
+    const csv = montarCsv(cabecalho, linhas);
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="achados.csv"');
@@ -197,6 +207,23 @@ router.put('/:id', (req, res) => {
     const orgao = db.prepare('SELECT id FROM orgaos WHERE id = ? AND excluido_em IS NULL').get(dados.orgao_id);
     if (!orgao) return res.status(400).json({ sucesso: false, erro: 'Órgão informado não existe.' });
 
+    // Sprint VI: vínculo com a auditoria (undefined = não enviado, mantém; null = desvincula). O achado só fica numa auditoria
+    // do MESMO órgão, e uma auditoria encerrada não recebe nem perde achados.
+    const auditoriaDestino = dados.auditoria_id === undefined ? existente.auditoria_id : dados.auditoria_id;
+    const mudouAuditoria = auditoriaDestino !== existente.auditoria_id;
+    if (mudouAuditoria && existente.auditoria_id !== null) {
+      const atual = db.prepare('SELECT status FROM auditorias WHERE id = ?').get(existente.auditoria_id);
+      if (atual && regrasAud.estaEncerrada(atual.status)) {
+        throw new ErroRegra(`A auditoria deste achado está "${atual.status}": não é possível desvinculá-lo nem movê-lo.`);
+      }
+    }
+    if (auditoriaDestino !== null) {
+      if (mudouAuditoria) auditoriaParaVinculo(auditoriaDestino, dados.orgao_id);
+      else if (db.prepare('SELECT orgao_id FROM auditorias WHERE id = ?').get(auditoriaDestino).orgao_id !== dados.orgao_id) {
+        throw new ErroRegra('Este achado está vinculado a uma auditoria do órgão atual. Desvincule-o da auditoria antes de trocar o órgão.');
+      }
+    }
+
     // Máquina de estados: transição inválida = 409; falta de justificativa = 400
     const motivo = regras.validarTransicao(existente.status, dados.status, {
       motivo: corpo.motivo, planosPendentes: consultas.planosPendentes(id),
@@ -216,6 +243,11 @@ router.put('/:id', (req, res) => {
       });
       gravarEstado(existente, originador.resumo(), resolvidoEm);
       auditoria.registrar({ usuarioId: req.usuario.id, acao: 'editar', entidadeId: existente.id, antes: auditoria.estadoAchado(existente), depois: auditoria.estadoAchado(originador.resumo()), motivo });
+      if (mudouAuditoria) {
+        db.prepare('UPDATE achados SET auditoria_id = ? WHERE id = ?').run(auditoriaDestino, existente.id);
+        if (existente.auditoria_id !== null) auditoria.registrarVinculo({ usuarioId: req.usuario.id, auditoriaId: existente.auditoria_id, achadoId: existente.id, de: existente.auditoria_id, para: null });
+        if (auditoriaDestino !== null) auditoria.registrarVinculo({ usuarioId: req.usuario.id, auditoriaId: auditoriaDestino, achadoId: existente.id, de: null, para: auditoriaDestino });
+      }
       db.exec('COMMIT');
     } catch (erroTransacao) {
       db.exec('ROLLBACK');
@@ -286,6 +318,11 @@ router.post('/:id/desfazer', (req, res) => {
       // o achado dentro de um órgão que não existe mais (ele ficaria fora do ranking e do índice de conformidade)
       if (!db.prepare('SELECT 1 FROM orgaos WHERE id = ? AND excluido_em IS NULL').get(restaurado.orgao_id)) {
         throw new ErroRegra('Não é possível desfazer: o órgão deste estado foi removido. Edite o achado manualmente e escolha um órgão existente.');
+      }
+      // O achado vinculado a uma auditoria precisa continuar no mesmo órgão dela
+      if (existente.auditoria_id !== null
+        && db.prepare('SELECT orgao_id FROM auditorias WHERE id = ?').get(existente.auditoria_id).orgao_id !== restaurado.orgao_id) {
+        throw new ErroRegra('Não é possível desfazer: o órgão daquele estado é diferente do órgão da auditoria à qual o achado está vinculado.');
       }
       persistencia.removerUltimo(db, existente.id);
       const resolvidoEm = existente.status === 'Implementado'

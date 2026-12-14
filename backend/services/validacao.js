@@ -1,7 +1,7 @@
 // services/validacao.js — validação central de entrada (tipos, tamanhos, enums e IDs).
 // Todas as funções lançam ErroValidacao (HTTP 400, mensagem em português) e devolvem valores já normalizados.
 const { ErroValidacao } = require('../middleware/erros');
-const { SEVERIDADES, STATUS, TIPOS_ORGAO, AREAS, STATUS_PLANO } = require('./dominio');
+const { SEVERIDADES, STATUS, TIPOS_ORGAO, AREAS, STATUS_PLANO, STATUS_AUDITORIA } = require('./dominio');
 
 // Limites documentados (README, seção "Limites de entrada")
 const LIMITES = {
@@ -15,6 +15,9 @@ const LIMITES = {
   email: { max: 254 },
   senha: { min: 6, maxBytes: 72 },   // o bcrypt só considera os 72 primeiros bytes
   busca: { max: 100 },
+  tituloAuditoria: { min: 5, max: 200 },
+  escopoAuditoria: { min: 5, max: 2000 },
+  semAchados: { max: 500 },
   codigoConvite: { max: 100 },
   paginaLimiteMax: 100,
 };
@@ -107,6 +110,7 @@ function filtrosAchados(query) {
   if (query.orgao_id !== undefined) f.orgao_id = inteiroQuery(query.orgao_id, 'orgao_id');
   if (query.status !== undefined) f.status = opcao(query.status, STATUS, 'Status inválido');
   if (query.severidade !== undefined) f.severidade = opcao(query.severidade, SEVERIDADES, 'Severidade inválida');
+  if (query.auditoria_id !== undefined) f.auditoria_id = query.auditoria_id === 'sem' ? 'sem' : inteiroQuery(query.auditoria_id, 'auditoria_id');
   if (query.q !== undefined) {
     const q = textoQuery(query.q, 'q', LIMITES.busca.max);
     if (q) f.q = q;
@@ -133,6 +137,10 @@ function validarAchado(corpo, { statusObrigatorio }) {
     orgao_id: inteiroPositivo(corpo.orgao_id, 'Órgão'),
     recomendacao: recomendacaoOpcional(corpo.recomendacao),
   };
+  // Sprint VI: vínculo opcional com uma auditoria (undefined = não enviado, preserva; null/"" = desvincular)
+  if (corpo.auditoria_id !== undefined) {
+    dados.auditoria_id = corpo.auditoria_id === null || corpo.auditoria_id === '' ? null : inteiroPositivo(corpo.auditoria_id, 'Auditoria');
+  }
   if (statusObrigatorio || (corpo.status !== undefined && corpo.status !== null && corpo.status !== '')) {
     dados.status = opcao(corpo.status, STATUS, 'Status inválido');
   } else {
@@ -170,6 +178,43 @@ function validarPlano(corpo, { statusObrigatorio }) {
   return dados;
 }
 
+// Corpo de auditoria (POST/PUT). Na criação o status é sempre "Planejada"; no PUT ele é opcional (mudança de estado, com
+// `motivo`). `versao` é opcional (controle de conflito). Valida as regras de entrada; as regras de negócio ficam em regrasAuditoria.
+function validarAuditoria(corpo, { criacao }) {
+  const dados = {
+    titulo: texto(corpo.titulo, 'O título', LIMITES.tituloAuditoria),
+    escopo: texto(corpo.escopo, 'O escopo', { ...LIMITES.escopoAuditoria, multilinha: true }),
+    periodo_inicio: dataIso(corpo.periodo_inicio, 'O início do período'),
+    periodo_fim: dataIso(corpo.periodo_fim, 'O fim do período'),
+    orgao_id: inteiroPositivo(corpo.orgao_id, 'Órgão'),
+    responsavel_id: inteiroPositivo(corpo.responsavel_id, 'Responsável'),
+  };
+  if (dados.periodo_fim < dados.periodo_inicio) throw new ErroValidacao('O fim do período não pode ser anterior ao início.');
+  if (corpo.status !== undefined && corpo.status !== null && corpo.status !== '') {
+    dados.status = opcao(corpo.status, STATUS_AUDITORIA, 'Status inválido');
+    if (criacao && dados.status !== 'Planejada') throw new ErroValidacao('Uma auditoria nova começa sempre como "Planejada".');
+  }
+  if (corpo.sem_achados_justificativa !== undefined) {
+    dados.sem_achados_justificativa = corpo.sem_achados_justificativa === null || corpo.sem_achados_justificativa === ''
+      ? null : texto(corpo.sem_achados_justificativa, 'A justificativa de "sem achados"', { max: LIMITES.semAchados.max, multilinha: true });
+  }
+  if (corpo.versao !== undefined && corpo.versao !== null) dados.versao = inteiroPositivo(corpo.versao, 'Versão');
+  return dados;
+}
+
+// Filtros da listagem de auditorias
+function filtrosAuditorias(query) {
+  const f = {};
+  if (query.orgao_id !== undefined) f.orgao_id = inteiroQuery(query.orgao_id, 'orgao_id');
+  if (query.responsavel_id !== undefined) f.responsavel_id = inteiroQuery(query.responsavel_id, 'responsavel_id');
+  if (query.status !== undefined) f.status = opcao(query.status, STATUS_AUDITORIA, 'Status inválido');
+  if (query.q !== undefined) {
+    const q = textoQuery(query.q, 'q', LIMITES.busca.max);
+    if (q) f.q = q;
+  }
+  return f;
+}
+
 function validarOrgao(corpo) {
   return {
     nome: texto(corpo.nome, 'O nome', LIMITES.nomeOrgao),
@@ -204,5 +249,5 @@ function validarCadastro(corpo) {
 
 module.exports = {
   LIMITES, corpoJson, exigir, texto, inteiroPositivo, idParam, inteiroQuery, textoQuery, opcao,
-  paginacao, filtrosAchados, recomendacaoOpcional, validarAchado, validarOrgao, validarPlano, dataIso, email, senha, validarCadastro,
+  paginacao, filtrosAchados, recomendacaoOpcional, validarAchado, validarAuditoria, filtrosAuditorias, validarOrgao, validarPlano, dataIso, email, senha, validarCadastro,
 };

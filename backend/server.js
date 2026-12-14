@@ -20,6 +20,7 @@ const helmet = require('helmet');
 const authRoutes = require('./routes/auth');
 const orgaosRoutes = require('./routes/orgaos');
 const achadosRoutes = require('./routes/achados');
+const auditoriasRoutes = require('./routes/auditorias');
 const dashboardRoutes = require('./routes/dashboard');
 const iaRoutes = require('./routes/ia');
 const planosRoutes = require('./routes/planos');
@@ -46,6 +47,7 @@ app.use(express.json({ limit: '100kb' }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/orgaos', orgaosRoutes);
+app.use('/api/auditorias', auditoriasRoutes);
 app.use('/api/achados', achadosRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/ia', iaRoutes);

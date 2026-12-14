@@ -162,7 +162,7 @@ test('F2.CA14 — indicador de prazo nas fronteiras de 7 dias e atraso, com filt
     assert.strictEqual(await atrasados(), atraso > 0 ? 1 : 0, `filtro em ${dia}`);
   }
   const csv = await h.req('GET', '/achados/exportar.csv?atrasados=1&q=fronteiras', { token: admin.token });
-  assert.match(csv.texto, /;09\/02\/2026;10\r\n/);
+  assert.match(csv.texto, /;09\/02\/2026;10;\r\n/);
 
   // encerrado não conta como atrasado
   await mover(a.id, 'Em análise');

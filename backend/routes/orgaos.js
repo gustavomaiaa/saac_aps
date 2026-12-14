@@ -123,9 +123,18 @@ router.delete('/:id', exigirAdmin, (req, res) => {
         erro: `Não é possível excluir: existem ${vinculados.ativos} achado(s) vinculado(s) a este órgão.`,
       });
     }
-    // Todos os achados já foram excluídos logicamente: eles continuam no banco (histórico/auditoria) e ainda referenciam
-    // o órgão, então o órgão também é removido de forma lógica (some das listas e não aceita novos achados)
-    if (vinculados.total > 0) {
+    const auditorias = db.prepare(
+      'SELECT COUNT(*) AS total, SUM(CASE WHEN excluido = 0 THEN 1 ELSE 0 END) AS ativas FROM auditorias WHERE orgao_id = ?'
+    ).get(id);
+    if (auditorias.ativas > 0) {
+      return res.status(409).json({
+        sucesso: false,
+        erro: `Não é possível excluir: existem ${auditorias.ativas} auditoria(s) vinculada(s) a este órgão.`,
+      });
+    }
+    // Todos os achados/auditorias já foram excluídos logicamente: continuam no banco (histórico/auditoria) e ainda
+    // referenciam o órgão, então o órgão também é removido de forma lógica (some das listas e não aceita novos achados)
+    if (vinculados.total > 0 || auditorias.total > 0) {
       db.prepare("UPDATE orgaos SET excluido_em = datetime('now') WHERE id = ?").run(id);
       auditarOrgao(req, 'excluir', id, existente, { excluido: true });
       return res.status(200).json({

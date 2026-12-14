@@ -21,6 +21,7 @@ function registrar({ usuarioId, acao, entidade = 'achado', entidadeId, antes = n
 const recorte = (campos, origem) => Object.fromEntries(campos.map((c) => [c, origem[c] === undefined ? null : origem[c]]));
 const estadoPlano = (plano) => recorte(['achado_id', 'descricao', 'responsavel', 'prazo', 'status'], plano);
 const estadoOrgao = (orgao) => recorte(['nome', 'tipo'], orgao);
+const estadoAuditoria = (a) => recorte(['orgao_id', 'titulo', 'escopo', 'periodo_inicio', 'periodo_fim', 'responsavel_id', 'status', 'sem_achados_justificativa'], a);
 
 const lerJson = (texto) => { try { return texto ? JSON.parse(texto) : null; } catch (e) { return null; } };
 
@@ -56,4 +57,20 @@ const listarDoAchado = (achadoId) => consultar(
   [achadoId, achadoId]
 );
 
-module.exports = { registrar, listar, listarDoAchado, estadoAchado, estadoPlano, estadoOrgao };
+// Trilha da auditoria (programa de auditoria), incluindo o que foi feito nos achados atualmente vinculados a ela
+const listarDaAuditoria = (auditoriaId) => consultar(
+  `(a.entidade = 'auditoria' AND a.entidade_id = ?)
+   OR (a.entidade = 'achado' AND a.entidade_id IN (SELECT id FROM achados WHERE auditoria_id = ?))`,
+  [auditoriaId, auditoriaId]
+);
+
+// Vínculo de um achado com uma auditoria (de/para = id da auditoria ou null): fica na trilha das duas entidades
+function registrarVinculo({ usuarioId, auditoriaId, achadoId, de, para }) {
+  registrar({
+    usuarioId, acao: 'editar', entidade: 'auditoria', entidadeId: auditoriaId,
+    antes: { achado_vinculado: de === null ? null : achadoId }, depois: { achado_vinculado: para === null ? null : achadoId },
+  });
+  registrar({ usuarioId, acao: 'editar', entidade: 'achado', entidadeId: achadoId, antes: { auditoria_id: de }, depois: { auditoria_id: para } });
+}
+
+module.exports = { registrarVinculo, registrar, listar, listarDoAchado, listarDaAuditoria, estadoAchado, estadoPlano, estadoOrgao, estadoAuditoria };

@@ -144,7 +144,52 @@ function indicadoresDashboard() {
   };
 }
 
+// ---------- Auditorias (Sprint VI) ----------
+const FILTRO_VIVOS = 'excluido_em IS NULL';
+
+// Indicadores de uma auditoria, todos calculados em SQL sobre os achados vinculados (sem excluídos)
+function indicadoresAuditoria(auditoriaId) {
+  const hoje = relogio.hoje();
+  const l = db.prepare(
+    `SELECT COUNT(*) AS total,
+       COALESCE(SUM(severidade = 'Crítico'), 0) AS critico, COALESCE(SUM(severidade = 'Alto'), 0) AS alto,
+       COALESCE(SUM(severidade = 'Médio'), 0) AS medio, COALESCE(SUM(severidade = 'Baixo'), 0) AS baixo,
+       COALESCE(SUM(status IN (${ABERTOS_SQL})), 0) AS abertos,
+       COALESCE(SUM(status = 'Implementado'), 0) AS implementados,
+       COALESCE(SUM(status = 'Rejeitado'), 0) AS rejeitados,
+       COALESCE(SUM(status IN (${ABERTOS_SQL}) AND prazo_limite < ?), 0) AS atrasados,
+       AVG(risco) AS risco_medio
+     FROM (${SQL_ACHADOS}) WHERE auditoria_id = ?`
+  ).get(hoje, auditoriaId);
+  const validos = l.total - l.rejeitados;
+  const vencidos = db.prepare(
+    `SELECT COUNT(*) AS n FROM planos_acao p JOIN achados a ON a.id = p.achado_id
+     WHERE a.auditoria_id = ? AND a.${FILTRO_VIVOS} AND p.excluido = 0 AND p.status <> 'Concluído' AND p.prazo < ?`
+  ).get(auditoriaId, hoje).n;
+  return {
+    total_achados: l.total,
+    por_severidade: { 'Crítico': l.critico, 'Alto': l.alto, 'Médio': l.medio, 'Baixo': l.baixo },
+    abertos: l.abertos, implementados: l.implementados, rejeitados: l.rejeitados,
+    percentual_resolvidos: validos > 0 ? Math.round((l.implementados / validos) * 100) : null,
+    atrasados: l.atrasados,
+    risco_medio: l.risco_medio === null ? null : Math.round(l.risco_medio * 100) / 100,
+    planos_vencidos: vencidos,
+  };
+}
+
+// Achados Críticos "Em aberto" sem nenhum plano de ação (impedem concluir a auditoria)
+const criticosSemPlano = (auditoriaId) => db.prepare(
+  `SELECT COUNT(*) AS n FROM achados a
+   WHERE a.auditoria_id = ? AND a.${FILTRO_VIVOS} AND a.severidade = 'Crítico' AND a.status = 'Em aberto'
+     AND NOT EXISTS (SELECT 1 FROM planos_acao p WHERE p.achado_id = a.id AND p.excluido = 0)`
+).get(auditoriaId).n;
+
+const totalAchadosAuditoria = (auditoriaId) => db.prepare(
+  `SELECT COUNT(*) AS n FROM achados WHERE auditoria_id = ? AND ${FILTRO_VIVOS}`
+).get(auditoriaId).n;
+
 module.exports = {
+  indicadoresAuditoria, criticosSemPlano, totalAchadosAuditoria,
   listarAchados, buscarAchado, filtroAtrasados, planosPendentes, indicesOrgaos, rankingOrgaos, linhaDoTempo,
   indicadoresDashboard,
 };

@@ -17,6 +17,9 @@ erDiagram
     usuarios ||--o{ achados_historico : "registra"
     usuarios ||--o{ ia_uso : "usa a IA"
     usuarios ||--o{ auditoria : "executa acao"
+    orgaos ||--o{ auditorias : "e auditado em"
+    usuarios ||--o{ auditorias : "responde por"
+    auditorias |o--o{ achados : "reune"
 
     usuarios {
         INTEGER id PK
@@ -49,6 +52,22 @@ erDiagram
         TEXT recomendacao
         TEXT prazo_limite
         TEXT resolvido_em
+        INTEGER auditoria_id FK
+    }
+    auditorias {
+        INTEGER id PK
+        INTEGER orgao_id FK
+        TEXT titulo
+        TEXT escopo
+        TEXT periodo_inicio
+        TEXT periodo_fim
+        INTEGER responsavel_id FK
+        TEXT status
+        TEXT sem_achados_justificativa
+        TEXT criado_em
+        TEXT atualizado_em
+        INTEGER versao
+        INTEGER excluido
     }
     planos_acao {
         INTEGER id PK
@@ -85,6 +104,7 @@ erDiagram
         INTEGER tempo_ms
         TEXT resultado
         TEXT criado_em
+        TEXT detalhe
     }
     auditoria {
         INTEGER id PK
@@ -106,6 +126,7 @@ erDiagram
 | F1 — Gestão de Órgãos | `orgaos` | `auditoria` | um órgão possui N achados |
 | F2 — Gestão de Achados | `achados` | `achados_historico`, `achados_embedding`, `ia_uso`, `auditoria` | cada achado pertence a 1 órgão e a 1 autor |
 | F3 — Planos de ação | `planos_acao` | `auditoria` | cada plano pertence a 1 achado |
+| Sprint VI — Auditorias | `auditorias` | `achados` (`auditoria_id`), `auditoria` | uma auditoria pertence a 1 órgão e reúne 0..N achados do mesmo órgão |
 
 `usuarios` é transversal (login, autoria e permissões) e não conta como funcionalidade CRUD.
 
@@ -153,6 +174,25 @@ Datas e horas são texto em UTC (`AAAA-MM-DD HH:MM:SS`); datas de calendário (p
 | recomendacao | TEXT | NULL | Recomendação do auditor (a IA só sugere) |
 | prazo_limite | TEXT | NULL | Data limite do SLA (AAAA-MM-DD), calculada pela severidade a partir da abertura |
 | resolvido_em | TEXT | NULL | Quando passou a Implementado (apagado se for reaberto) |
+| auditoria_id | INTEGER | NULL, FK → auditorias.id | Auditoria em que o achado foi apurado (opcional; mesmo órgão da auditoria) |
+
+### auditorias
+
+| Campo | Tipo | Restrição | Descrição |
+|-------|------|-----------|-----------|
+| id | INTEGER | PK, autoincremento | Identificador |
+| orgao_id | INTEGER | NOT NULL, FK → orgaos.id | Órgão auditado |
+| titulo | TEXT | NOT NULL | Título da auditoria |
+| escopo | TEXT | NOT NULL | O que será examinado |
+| periodo_inicio | TEXT | NOT NULL | Início do período auditado (AAAA-MM-DD) |
+| periodo_fim | TEXT | NOT NULL, CHECK ≥ periodo_inicio | Fim do período auditado (AAAA-MM-DD) |
+| responsavel_id | INTEGER | NOT NULL, FK → usuarios.id | Auditor responsável |
+| status | TEXT | NOT NULL, padrão `Planejada`, CHECK | Planejada, Em execução, Concluída ou Cancelada |
+| sem_achados_justificativa | TEXT | NULL | Justificativa para concluir sem nenhum achado vinculado |
+| criado_em | TEXT | NOT NULL, padrão agora | Criação |
+| atualizado_em | TEXT | NULL | Última alteração |
+| versao | INTEGER | NOT NULL, padrão 1 | Controle de edição concorrente (409) |
+| excluido | INTEGER | NOT NULL, padrão 0, CHECK 0 ou 1 | Exclusão lógica |
 
 ### planos_acao
 
@@ -195,12 +235,13 @@ Datas e horas são texto em UTC (`AAAA-MM-DD HH:MM:SS`); datas de calendário (p
 |-------|------|-----------|-----------|
 | id | INTEGER | PK, autoincremento | Identificador |
 | usuario_id | INTEGER | NOT NULL, FK → usuarios.id | Quem pediu |
-| tipo | TEXT | NOT NULL, CHECK | recomendacao, padroes, severidade ou prazo |
+| tipo | TEXT | NOT NULL, CHECK | recomendacao, padroes, severidade, prazo, importacao, pergunta ou relatorio |
 | achado_id | INTEGER | NULL, FK → achados.id | Achado relacionado, quando houver |
 | modelo | TEXT | NOT NULL | Modelo usado |
 | tempo_ms | INTEGER | NOT NULL | Tempo de resposta |
 | resultado | TEXT | NOT NULL, padrão `pendente`, CHECK | aceita, descartada ou pendente |
 | criado_em | TEXT | NOT NULL, padrão agora | Quando |
+| detalhe | TEXT | NULL | Métricas do uso em JSON (modo, confiança, concordância, ferramentas…), sem o texto do usuário |
 
 ### auditoria
 
@@ -209,7 +250,7 @@ Datas e horas são texto em UTC (`AAAA-MM-DD HH:MM:SS`); datas de calendário (p
 | id | INTEGER | PK, autoincremento | Identificador |
 | usuario_id | INTEGER | NOT NULL, FK → usuarios.id | Quem agiu |
 | acao | TEXT | NOT NULL, CHECK | criar, editar, excluir ou restaurar |
-| entidade | TEXT | NOT NULL | `achado`, `plano` ou `orgao` |
+| entidade | TEXT | NOT NULL | `achado`, `plano`, `orgao` ou `auditoria` |
 | entidade_id | INTEGER | NOT NULL | Id na entidade (sem FK: a trilha sobrevive à exclusão) |
 | antes | TEXT | NULL | Estado anterior em JSON |
 | depois | TEXT | NULL | Estado novo em JSON |
@@ -219,7 +260,7 @@ Datas e horas são texto em UTC (`AAAA-MM-DD HH:MM:SS`); datas de calendário (p
 ## Regras de integridade
 
 1. **Chaves estrangeiras ativas** (`PRAGMA foreign_keys = ON`): não existe achado sem órgão e autor, nem plano sem achado.
-2. **Enums:** `planos_acao.status`, `planos_acao.excluido`, `ia_uso.tipo`, `ia_uso.resultado` e `auditoria.acao` usam `CHECK`.
+2. **Enums:** `planos_acao.status`, `planos_acao.excluido`, `auditorias.status`, `auditorias.excluido`, `ia_uso.tipo`, `ia_uso.resultado` e `auditoria.acao` usam `CHECK`.
    `achados.severidade`, `achados.status`, `orgaos.tipo` e `usuarios.perfil` usam gatilhos `BEFORE INSERT/UPDATE`
    equivalentes (o SQLite não acrescenta `CHECK` a uma tabela existente). A aplicação valida antes, em
    [backend/services/validacao.js](../backend/services/validacao.js).
@@ -231,7 +272,7 @@ Datas e horas são texto em UTC (`AAAA-MM-DD HH:MM:SS`); datas de calendário (p
 
 ## Índices e migrações
 
-- Índices: `idx_achados_orgao_status`, `idx_achados_status_prazo`, `idx_achados_severidade`, `idx_planos_achado`,
+- Índices: `idx_auditorias_orgao_status`, `idx_auditorias_responsavel`, `idx_achados_auditoria`, `idx_achados_orgao_status`, `idx_achados_status_prazo`, `idx_achados_severidade`, `idx_planos_achado`,
   `idx_planos_status_prazo` e `idx_auditoria_entidade`.
 - Um `saac.db` antigo é atualizado ao iniciar o servidor: as colunas novas são acrescentadas, `prazo_limite` é preenchido
   pela data de abertura e severidade, e `resolvido_em` dos achados já implementados recebe a data da última alteração.

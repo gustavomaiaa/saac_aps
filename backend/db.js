@@ -96,16 +96,20 @@ db.exec(`
 adicionarColunaSeNaoExistir('achados', 'recomendacao', 'TEXT');
 
 // --- Sprint V: metricas de uso da IA (explicabilidade) ---
+// Sprint VI: novos tipos (importacao, pergunta, relatorio) e a coluna `detalhe` (JSON com concordância, confiança etc.)
+const TIPOS_IA = ['recomendacao', 'padroes', 'severidade', 'prazo', 'importacao', 'pergunta', 'relatorio'];
+const TIPOS_IA_SQL = TIPOS_IA.map((t) => `'${t}'`).join(', ');
 db.exec(`
   CREATE TABLE IF NOT EXISTS ia_uso (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     usuario_id INTEGER NOT NULL,
-    tipo TEXT NOT NULL CHECK (tipo IN ('recomendacao', 'padroes', 'severidade', 'prazo')),
+    tipo TEXT NOT NULL CHECK (tipo IN (${TIPOS_IA_SQL})),
     achado_id INTEGER,
     modelo TEXT NOT NULL,
     tempo_ms INTEGER NOT NULL,
     resultado TEXT NOT NULL DEFAULT 'pendente' CHECK (resultado IN ('aceita', 'descartada', 'pendente')),
     criado_em TEXT NOT NULL DEFAULT (datetime('now')),
+    detalhe TEXT,
     FOREIGN KEY (usuario_id) REFERENCES usuarios(id),
     FOREIGN KEY (achado_id) REFERENCES achados(id)
   );
@@ -126,27 +130,31 @@ db.exec(`
   );
 `);
 
-// Migracao: bancos criados antes do recurso "severidade sugerida" tem um CHECK que nao aceita o
-// novo tipo. SQLite nao altera CHECK, entao a tabela e recriada (dados preservados, idempotente).
-if (!db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'ia_uso'").get().sql.includes("'prazo'")) {
+// Migracao: bancos criados antes de um tipo de uso novo (severidade sugerida, prazo, importacao...) tem um CHECK que nao
+// aceita o tipo. SQLite nao altera CHECK, entao a tabela e recriada (dados preservados, idempotente).
+const sqlIaUso = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'ia_uso'").get().sql;
+if (!TIPOS_IA.every((tipo) => sqlIaUso.includes(`'${tipo}'`)) || !sqlIaUso.includes('detalhe')) {
+  const colunasAntigas = db.prepare('PRAGMA table_info(ia_uso)').all().map((c) => c.name);
+  const colunasNovas = ['id', 'usuario_id', 'tipo', 'achado_id', 'modelo', 'tempo_ms', 'resultado', 'criado_em', 'detalhe'];
+  const comuns = colunasNovas.filter((c) => colunasAntigas.includes(c)).join(', ');
   db.exec('BEGIN');
   try {
     db.exec(`
       CREATE TABLE ia_uso_nova (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         usuario_id INTEGER NOT NULL,
-        tipo TEXT NOT NULL CHECK (tipo IN ('recomendacao', 'padroes', 'severidade', 'prazo')),
+        tipo TEXT NOT NULL CHECK (tipo IN (${TIPOS_IA_SQL})),
         achado_id INTEGER,
         modelo TEXT NOT NULL,
         tempo_ms INTEGER NOT NULL,
         resultado TEXT NOT NULL DEFAULT 'pendente' CHECK (resultado IN ('aceita', 'descartada', 'pendente')),
         criado_em TEXT NOT NULL DEFAULT (datetime('now')),
+        detalhe TEXT,
         FOREIGN KEY (usuario_id) REFERENCES usuarios(id),
         FOREIGN KEY (achado_id) REFERENCES achados(id)
       );
     `);
-    db.exec(`INSERT INTO ia_uso_nova (id, usuario_id, tipo, achado_id, modelo, tempo_ms, resultado, criado_em)
-             SELECT id, usuario_id, tipo, achado_id, modelo, tempo_ms, resultado, criado_em FROM ia_uso;`);
+    db.exec(`INSERT INTO ia_uso_nova (${comuns}) SELECT ${comuns} FROM ia_uso;`);
     db.exec('DROP TABLE ia_uso;');
     db.exec('ALTER TABLE ia_uso_nova RENAME TO ia_uso;');
     db.exec('COMMIT');
@@ -201,6 +209,36 @@ db.exec(`
 `);
 db.exec('CREATE INDEX IF NOT EXISTS idx_planos_achado ON planos_acao (achado_id, excluido);');
 
+// --- Sprint VI: auditorias (programa de auditoria de um órgão). 1 órgão possui N auditorias; 1 auditoria agrupa N achados ---
+// `excluido` é a exclusão lógica; `sem_achados_justificativa` permite concluir uma auditoria sem nenhum achado.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS auditorias (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    orgao_id INTEGER NOT NULL,
+    titulo TEXT NOT NULL,
+    escopo TEXT NOT NULL,
+    periodo_inicio TEXT NOT NULL,
+    periodo_fim TEXT NOT NULL,
+    responsavel_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Planejada' CHECK (status IN ('Planejada', 'Em execução', 'Concluída', 'Cancelada')),
+    sem_achados_justificativa TEXT,
+    criado_em TEXT NOT NULL DEFAULT (datetime('now')),
+    atualizado_em TEXT,
+    versao INTEGER NOT NULL DEFAULT 1,
+    excluido INTEGER NOT NULL DEFAULT 0 CHECK (excluido IN (0, 1)),
+    CHECK (periodo_fim >= periodo_inicio),
+    FOREIGN KEY (orgao_id) REFERENCES orgaos(id),
+    FOREIGN KEY (responsavel_id) REFERENCES usuarios(id)
+  );
+`);
+// Achados ganham o vínculo opcional com uma auditoria (bancos antigos: os achados existentes ficam sem auditoria)
+adicionarColunaSeNaoExistir('achados', 'auditoria_id', 'INTEGER REFERENCES auditorias(id)');
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_auditorias_orgao_status ON auditorias (orgao_id, status);
+  CREATE INDEX IF NOT EXISTS idx_auditorias_responsavel ON auditorias (responsavel_id);
+  CREATE INDEX IF NOT EXISTS idx_achados_auditoria ON achados (auditoria_id);
+`);
+
 // --- Regras de negócio: SLA, data de resolução e motivo das mudanças de status ---
 adicionarColunaSeNaoExistir('achados', 'prazo_limite', 'TEXT');
 adicionarColunaSeNaoExistir('achados', 'resolvido_em', 'TEXT');
@@ -240,10 +278,11 @@ const { SEVERIDADES, STATUS, TIPOS_ORGAO, PERFIS } = require('./services/dominio
 db.exec('DROP VIEW IF EXISTS vw_achados_detalhados;');
 db.exec(`
   CREATE VIEW vw_achados_detalhados AS
-  SELECT a.*, o.nome AS orgao_nome, o.tipo AS orgao_tipo, u.nome AS criado_por_nome
+  SELECT a.*, o.nome AS orgao_nome, o.tipo AS orgao_tipo, u.nome AS criado_por_nome, au.titulo AS auditoria_titulo
   FROM achados a
   JOIN orgaos o ON o.id = a.orgao_id
   JOIN usuarios u ON u.id = a.criado_por_id
+  LEFT JOIN auditorias au ON au.id = a.auditoria_id
   WHERE a.excluido_em IS NULL;
 `);
 

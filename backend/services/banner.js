@@ -8,6 +8,8 @@ function linhasDeInicio(porta) {
     '   Orgaos:       POST/GET /api/orgaos | GET /api/orgaos/ranking | GET /api/orgaos/:id/detalhe | GET/PUT/DELETE /api/orgaos/:id',
     '   Achados:      POST/GET /api/achados | GET /api/achados/exportar.csv | GET/PUT/DELETE /api/achados/:id',
     '                 GET /api/achados/:id/historico | POST /api/achados/:id/desfazer | GET /api/achados/:id/auditoria',
+    '   Auditorias:   POST/GET /api/auditorias | GET/PUT/DELETE /api/auditorias/:id | POST /api/auditorias/:id/achados',
+    '                 DELETE /api/auditorias/:id/achados/:achadoId | GET /api/auditorias/:id/relatorio | GET /api/auditorias/:id/exportar.csv',
     '   Planos:       GET/POST /api/achados/:id/planos | GET/PUT/DELETE /api/planos/:id',
     '   Dashboard:    GET /api/dashboard',
     '   IA local:     GET /api/ia/status | POST /api/ia/recomendacao | POST /api/ia/severidade | POST /api/ia/prazo-plano',

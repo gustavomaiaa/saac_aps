@@ -7,4 +7,7 @@ const STATUS_PLANO = ['Pendente', 'Em andamento', 'Concluído'];
 
 const PERFIS = ['admin', 'auditor'];
 
-module.exports = { SEVERIDADES, STATUS, TIPOS_ORGAO, AREAS, STATUS_PLANO, PERFIS };
+// Sprint VI: auditorias (programa de auditoria de um órgão)
+const STATUS_AUDITORIA = ['Planejada', 'Em execução', 'Concluída', 'Cancelada'];
+
+module.exports = { SEVERIDADES, STATUS, TIPOS_ORGAO, AREAS, STATUS_PLANO, PERFIS, STATUS_AUDITORIA };
