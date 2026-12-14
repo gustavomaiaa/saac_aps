@@ -301,4 +301,5 @@ db.exec(`
   GROUP BY o.id;
 `);
 
+db.TIPOS_IA = TIPOS_IA; // tipos de uso da IA aceitos em ia_uso (usado pela tela de qualidade)
 module.exports = db;

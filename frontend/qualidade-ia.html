@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAAC - Qualidade da IA</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <div class="icone">🔐</div>
+      <div><h1>SAAC</h1><p>Sistema de Achados de Auditoria e Conformidade</p></div>
+    </div>
+    <nav class="menu" id="menu"></nav>
+  </header>
+
+  <main class="conteudo conteudo-largo">
+    <div class="cabecalho-pagina">
+      <div>
+        <h2>Qualidade da IA</h2>
+        <p>Quanto os auditores aceitam das sugestões da IA local, quanto tempo ela leva e o resultado do último benchmark. Somente administradores.</p>
+      </div>
+    </div>
+    <div class="alerta" id="alerta-qualidade"></div>
+    <div class="vazio" id="carregando">Carregando...</div>
+
+    <div id="conteudo" style="display:none;">
+      <div class="cards-totais" id="cards"></div>
+
+      <section class="painel">
+        <h3>Aceitação e descarte por tipo de uso</h3>
+        <div class="tabela-wrapper">
+          <table>
+            <thead><tr><th>Tipo</th><th>Usos</th><th>Aceitas</th><th>Descartadas</th><th>Pendentes</th><th>Taxa de aceitação</th><th>Tempo médio</th></tr></thead>
+            <tbody id="tbody-tipos"></tbody>
+          </table>
+        </div>
+        <p class="ajuda">A taxa considera só as sugestões em que o auditor decidiu (aceitou ou descartou).</p>
+      </section>
+
+      <section class="painel">
+        <h3>Severidade sugerida: aceitação por confiança</h3>
+        <div id="confianca"></div>
+        <p class="ajuda">Confiança alta = a IA e os achados parecidos concordam; baixa = divergem (o auditor recebe um alerta).</p>
+      </section>
+
+      <section class="painel">
+        <h3>Último benchmark <small class="ajuda" id="benchmark-meta"></small></h3>
+        <div id="benchmark-vazio" class="ajuda" style="display:none;">Nenhum benchmark gravado ainda. Rode <code>npm run ia:avaliar</code> no backend.</div>
+        <div class="tabela-wrapper" id="benchmark-tabela" style="display:none;">
+          <table>
+            <thead><tr><th>Modelo</th><th>Modo</th><th>Acurácia</th><th>Erro ordinal médio</th><th>Tempo médio</th><th>Saídas inválidas</th></tr></thead>
+            <tbody id="tbody-benchmark"></tbody>
+          </table>
+        </div>
+        <p class="ajuda" id="benchmark-escolhido"></p>
+      </section>
+    </div>
+  </main>
+  <script src="js/config.js"></script>
+  <script src="js/qualidade-ia.js"></script>
+</body>
+</html>

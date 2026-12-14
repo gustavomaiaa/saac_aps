@@ -2,6 +2,8 @@
 const express = require('express');
 const db = require('../db');
 const autenticarToken = require('../middleware/auth');
+const { exigirAdmin } = autenticarToken;
+const qualidadeIA = require('../services/qualidadeIA');
 const ia = require('../services/ia');
 const padroes = require('../services/padroes');
 const semelhantes = require('../services/semelhantes');
@@ -304,6 +306,16 @@ router.post('/uso/:id/resultado', (req, res) => {
   }
 });
 
+// Tela "Qualidade da IA" (somente administrador): aceitação/descarte por tipo de uso, tempos, modelo atual e último benchmark
+router.get('/qualidade', exigirAdmin, asyncHandler(async (req, res) => {
+  const estado = await ia.status();
+  return res.status(200).json({
+    sucesso: true,
+    modelo_atual: { modelo: estado.modelo, embedding: estado.modelo_embedding, disponivel: estado.disponivel, instalado: estado.modelo_instalado, url: estado.url },
+    ...qualidadeIA.qualidade(),
+  });
+}));
+
 router.get('/metricas', (req, res) => {
   try {
     const m = db.prepare(
@@ -314,7 +326,7 @@ router.get('/metricas', (req, res) => {
               COALESCE(SUM(resultado = 'pendente'), 0) AS pendentes
        FROM ia_uso`
     ).get();
-    const por_tipo = { recomendacao: 0, padroes: 0, severidade: 0, prazo: 0 };
+    const por_tipo = { recomendacao: 0, padroes: 0, severidade: 0, prazo: 0, importacao: 0, pergunta: 0, relatorio: 0 };
     db.prepare('SELECT tipo, COUNT(*) AS total FROM ia_uso GROUP BY tipo').all().forEach((l) => { por_tipo[l.tipo] = l.total; });
     const decididas = m.aceitas + m.descartadas;
     return res.status(200).json({
