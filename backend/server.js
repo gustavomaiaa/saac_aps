@@ -51,7 +51,7 @@ app.use('/api/ia', iaRoutes);
 app.use('/api', planosRoutes); // /api/achados/:id/planos e /api/planos/:id
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', servico: 'SAAC API', versao: '1.1.0' });
+  res.json({ status: 'ok', servico: 'SAAC API', versao: require('./package.json').version });
 });
 
 // 404 em JSON e tratador global de erros (JSON genérico, sem stack trace nem caminhos)
