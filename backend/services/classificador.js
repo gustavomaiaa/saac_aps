@@ -9,6 +9,18 @@ const filtroIA = require('./filtroIA');
 const { textoCriterios } = require('./criteriosSeveridade');
 
 const K_VIZINHOS = 5;
+
+// IA_MODO_SEVERIDADE: "llm" (padrão: a severidade vem do LLM puro; os achados parecidos aparecem só como apoio, sem influenciar
+// a decisão nem a confiança) ou "hibrido" (os vizinhos entram no prompt como exemplos e a concordância define a confiança).
+// Decisão baseada no benchmark (docs/ia/AVALIACAO.md): o híbrido não superou o LLM puro.
+const MODOS_SEVERIDADE = ['llm', 'hibrido'];
+function modoSeveridade(env = process.env) {
+  const bruto = env.IA_MODO_SEVERIDADE;
+  if (bruto === undefined || bruto === null || String(bruto).trim() === '') return 'llm';
+  const modo = String(bruto).trim().toLowerCase();
+  if (!MODOS_SEVERIDADE.includes(modo)) throw new Error(`IA_MODO_SEVERIDADE inválido ("${String(bruto).slice(0, 30)}"). Use: ${MODOS_SEVERIDADE.join(' ou ')}.`);
+  return modo;
+}
 const CONFIANCA_MODELO = ['alta', 'media', 'baixa'];
 const ORDEM = { 'Baixo': 0, 'Médio': 1, 'Alto': 2, 'Crítico': 3 };
 
@@ -135,6 +147,6 @@ function combinar(llm, knn) {
 const distanciaOrdinal = (a, b) => Math.abs(ORDEM[a] - ORDEM[b]);
 
 module.exports = {
-  K_VIZINHOS, SCHEMA_SEVERIDADE, CONFIANCA_MODELO, ORDEM,
+  K_VIZINHOS, MODOS_SEVERIDADE, modoSeveridade, SCHEMA_SEVERIDADE, CONFIANCA_MODELO, ORDEM,
   vizinhosMaisProximos, votoPonderado, promptClassificacao, interpretarSaida, combinar, distanciaOrdinal,
 };

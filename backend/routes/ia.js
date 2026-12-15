@@ -87,7 +87,10 @@ router.post('/recomendacao', limitarIAGeracao, asyncHandler(async (req, res) => 
 
 // --- Severidade sugerida ---
 
-// Classificador híbrido (Sprint VI): kNN por embeddings + LLM com exemplos dinâmicos + validação e combinação em código.
+// Classificador de severidade (Sprint VI). IA_MODO_SEVERIDADE escolhe o modo:
+//   "llm" (padrão, conforme o benchmark): a severidade vem do LLM puro (critérios, sem exemplos); os achados parecidos só aparecem
+//     como apoio (evidencias) e NÃO influenciam a decisão nem a confiança (confianca, concordancia, alerta e knn vêm nulos);
+//   "hibrido": kNN por embeddings + LLM com exemplos dinâmicos; o código compara os dois e calcula a confiança final.
 // O contrato anterior (severidade, justificativa, modelo, tempo_ms, base_utilizada, uso_id) continua; os campos novos são
 // confianca, concordancia, alerta, knn, evidencias, modo e confianca_modelo.
 router.post('/severidade', limitarIAGeracao, asyncHandler(async (req, res) => {
@@ -105,7 +108,9 @@ router.post('/severidade', limitarIAGeracao, asyncHandler(async (req, res) => {
     return responderErro(res, erro, 'severidade sugerida');
   }
   try {
-    // 1) vizinhos: se os embeddings estiverem indisponíveis, segue só com o modelo (modo "llm")
+    const modoConfigurado = classificador.modoSeveridade();
+    const hibrido = modoConfigurado === 'hibrido';
+    // 1) vizinhos: no modo híbrido entram no prompt; no modo llm servem só de apoio visual. Sem embeddings, segue só com o modelo
     let vizinhos = [];
     let tempoEmbedding = 0;
     let avisoEmbedding = null;
@@ -117,10 +122,10 @@ router.post('/severidade', limitarIAGeracao, asyncHandler(async (req, res) => {
       if (!(erroEmbedding instanceof ia.ErroIA)) throw erroEmbedding;
       avisoEmbedding = 'Achados parecidos indisponíveis (modelo de embeddings fora do ar): a sugestão usa só o modelo.';
     }
-    const knn = classificador.votoPonderado(vizinhos);
+    const knn = hibrido ? classificador.votoPonderado(vizinhos) : null;
 
-    // 2) LLM com os critérios e os vizinhos como exemplos; saída estruturada (JSON Schema)
-    const r = await ia.gerar(classificador.promptClassificacao(base_utilizada.titulo, base_utilizada.descricao, vizinhos),
+    // 2) LLM com os critérios (e, no modo híbrido, os vizinhos como exemplos); saída estruturada (JSON Schema)
+    const r = await ia.gerar(classificador.promptClassificacao(base_utilizada.titulo, base_utilizada.descricao, hibrido ? vizinhos : []),
       { temperature: 0.1, num_predict: 250, schema: classificador.SCHEMA_SEVERIDADE });
     const llm = classificador.interpretarSaida(r.texto, `${base_utilizada.titulo} ${base_utilizada.descricao}`);
     if (!llm) {
@@ -130,18 +135,19 @@ router.post('/severidade', limitarIAGeracao, asyncHandler(async (req, res) => {
       });
     }
 
-    // 3) combinação feita em código: severidade do LLM, concordância com o kNN e confiança final
-    const final = classificador.combinar(llm, knn);
+    // 3) severidade do LLM; no modo híbrido o código compara com o kNN e calcula a confiança final
+    const final = hibrido ? classificador.combinar(llm, knn)
+      : { severidade: llm.severidade, concordancia: null, confianca: null, alerta: null, aviso_base: null };
     const evidencias = vizinhos.map((n) => ({
       id: n.id, titulo: n.titulo, severidade: n.severidade, similaridade: Number(n.similaridade.toFixed(4)), percentual: Math.round(n.similaridade * 100),
     }));
     const tempoTotal = r.tempo_ms + tempoEmbedding;
-    const modo = knn ? 'hibrido' : 'llm';
+    const modo = hibrido && knn ? 'hibrido' : 'llm';
     const usoId = registrarUso({
       usuarioId: req.usuario.id, tipo: 'severidade', modelo: r.modelo, tempoMs: tempoTotal, achadoId,
       detalhe: {
-        modo, concordancia: final.concordancia, confianca: final.confianca, confianca_modelo: llm.confianca_modelo,
-        severidade_ia: llm.severidade, severidade_knn: knn ? knn.severidade : null, vizinhos: evidencias.map((e) => e.id),
+        modo, modo_configurado: modoConfigurado, concordancia: final.concordancia, confianca: final.confianca, confianca_modelo: llm.confianca_modelo,
+        severidade_ia: llm.severidade, severidade_knn: knn ? knn.severidade : null, vizinhos: evidencias.map((e) => e.id), evidencias_exibidas: evidencias.length,
         tempo_llm_ms: r.tempo_ms, tempo_embedding_ms: tempoEmbedding, tokens: r.tokens,
       },
     });
@@ -154,6 +160,7 @@ router.post('/severidade', limitarIAGeracao, asyncHandler(async (req, res) => {
       concordancia: final.concordancia,
       alerta: final.alerta,
       aviso_base: final.aviso_base || avisoEmbedding,
+      modo_configurado: modoConfigurado,
       knn: knn ? { severidade: knn.severidade, pontuacoes: knn.pontuacoes, k: classificador.K_VIZINHOS } : null,
       evidencias,
       modo,

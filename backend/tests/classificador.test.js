@@ -134,6 +134,7 @@ before(async () => {
   process.env.OLLAMA_URL = ollama.url;
   process.env.OLLAMA_MODEL = 'llama3.2:3b';
   process.env.OLLAMA_TIMEOUT_MS = '1500';
+  process.env.IA_MODO_SEVERIDADE = 'hibrido'; // os testes desta seção cobrem o modo híbrido; o modo llm (padrão) tem seção própria no fim
   ({ token } = await h.novoUsuario());
   orgao = await h.novoOrgao(token, 'Prefeitura do Teste', 'Prefeitura');
   // base classificada: 3 achados sobre licitação (Crítico) e 2 sobre diárias (Baixo), com embeddings
@@ -149,7 +150,7 @@ before(async () => {
     assert.ok(await esperar(() => h.db.prepare('SELECT COUNT(*) n FROM achados_embedding WHERE achado_id = ?').get(a.id).n === 1), 'embedding do achado-base');
   }
 });
-after(async () => { await ollama.fechar(); await h.encerrar(); });
+after(async () => { delete process.env.IA_MODO_SEVERIDADE; await ollama.fechar(); await h.encerrar(); });
 
 const corpoLicitacao = { titulo: 'Licitação sem justificativa de preço', descricao: 'A licitação foi concluída sem pesquisa de preços, uma licitação de risco.' };
 
@@ -254,4 +255,70 @@ test('o código (não o modelo) calcula concordância: o modelo dizer "alta" nã
   assert.strictEqual(r.corpo.confianca_modelo, 'alta');
   assert.strictEqual(r.corpo.confianca, 'baixa'); // divergiu dos vizinhos (Crítico)
   void semelhantes;
+});
+
+// ---------- IA_MODO_SEVERIDADE ----------
+test('modoSeveridade: padrão llm; aceita llm/hibrido em qualquer caixa; valor inválido é recusado (inclusive na inicialização)', () => {
+  const { validarConfiguracao } = require('../config');
+  assert.strictEqual(c.modoSeveridade({}), 'llm');
+  assert.strictEqual(c.modoSeveridade({ IA_MODO_SEVERIDADE: '' }), 'llm');
+  assert.strictEqual(c.modoSeveridade({ IA_MODO_SEVERIDADE: ' HIBRIDO ' }), 'hibrido');
+  assert.strictEqual(c.modoSeveridade({ IA_MODO_SEVERIDADE: 'llm' }), 'llm');
+  assert.throws(() => c.modoSeveridade({ IA_MODO_SEVERIDADE: 'knn' }), /IA_MODO_SEVERIDADE inválido.*llm ou hibrido/);
+  const base = { JWT_SECRET: 'x'.repeat(40), NODE_ENV: 'test' };
+  assert.doesNotThrow(() => validarConfiguracao({ ...base, IA_MODO_SEVERIDADE: 'hibrido' }));
+  assert.throws(() => validarConfiguracao({ ...base, IA_MODO_SEVERIDADE: 'nada' }), /IA_MODO_SEVERIDADE inválido/);
+});
+
+test('modo llm (padrão): severidade do LLM puro, sem exemplos no prompt; vizinhos só como apoio, sem confiança, alerta nem voto', async () => {
+  delete process.env.IA_MODO_SEVERIDADE;
+  ollama.modo = 'ok'; ollama.modoEmbed = 'ok';
+  ollama.resposta = resposta('Baixo'); // diverge dos vizinhos (Crítico): no modo llm isso NÃO gera alerta nem muda nada
+  try {
+    const r = await sev(corpoLicitacao);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.corpo));
+    assert.strictEqual(r.corpo.severidade, 'Baixo');
+    assert.strictEqual(r.corpo.modo, 'llm');
+    assert.strictEqual(r.corpo.modo_configurado, 'llm');
+    assert.strictEqual(r.corpo.confianca, null);
+    assert.strictEqual(r.corpo.concordancia, null);
+    assert.strictEqual(r.corpo.alerta, null);
+    assert.strictEqual(r.corpo.knn, null);
+    assert.strictEqual(r.corpo.aviso_base, null);
+    assert.ok(r.corpo.evidencias.length >= 3, 'os achados parecidos continuam aparecendo (apoio)');
+    assert.ok(r.corpo.evidencias.every((e) => e.id && e.titulo && typeof e.percentual === 'number'));
+    assert.strictEqual(r.corpo.confianca_modelo, 'alta');
+    assert.doesNotMatch(ultimaGeracao().prompt, /<exemplo/);
+    assert.match(ultimaGeracao().prompt, /Valor envolvido/); // os critérios continuam no prompt
+    const d = JSON.parse(h.db.prepare('SELECT detalhe FROM ia_uso WHERE id = ?').get(r.corpo.uso_id).detalhe);
+    assert.deepStrictEqual([d.modo, d.modo_configurado, d.concordancia, d.confianca, d.severidade_knn], ['llm', 'llm', null, null, null]);
+    assert.ok(d.vizinhos.length >= 3 && d.evidencias_exibidas === d.vizinhos.length);
+    // a mesma pergunta no modo híbrido muda o resultado: com exemplos no prompt e confiança calculada
+    process.env.IA_MODO_SEVERIDADE = 'hibrido';
+    const h2 = await sev(corpoLicitacao);
+    assert.strictEqual(h2.corpo.modo, 'hibrido');
+    assert.strictEqual(h2.corpo.confianca, 'baixa');
+    assert.match(ultimaGeracao().prompt, /<exemplo n="1"/);
+  } finally { delete process.env.IA_MODO_SEVERIDADE; }
+});
+
+test('modo llm sem embeddings: sugestão só do modelo, evidências vazias e aviso', async () => {
+  ollama.modoEmbed = 'sem-modelo';
+  ollama.resposta = resposta('Alto');
+  try {
+    const r = await sev(corpoLicitacao);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.corpo.modo, 'llm');
+    assert.strictEqual(r.corpo.confianca, null);
+    assert.deepStrictEqual(r.corpo.evidencias, []);
+    assert.match(r.corpo.aviso_base, /Achados parecidos indisponíveis/);
+  } finally { ollama.modoEmbed = 'ok'; }
+});
+
+test('modo configurado inválido em tempo de execução → erro claro (a inicialização já o recusa)', async () => {
+  process.env.IA_MODO_SEVERIDADE = 'knn';
+  try {
+    const r = await sev(corpoLicitacao);
+    assert.strictEqual(r.status, 500);
+  } finally { delete process.env.IA_MODO_SEVERIDADE; }
 });

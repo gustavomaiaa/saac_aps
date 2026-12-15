@@ -441,9 +441,12 @@ document.getElementById('btn-sugerir-sev').addEventListener('click', async () =>
 // Híbrido (Sprint VI): confiança final, alerta de divergência e achados parecidos usados como evidência
 const ROTULO_CONFIANCA = { alta: 'Confiança ALTA (a IA e os achados parecidos concordam)', media: 'Confiança MÉDIA', baixa: 'Confiança BAIXA (a IA e os achados parecidos divergem)' };
 function mostrarEvidenciasSeveridade(dados) {
+  // Modo "llm" (padrão): a severidade vem só do modelo; os achados parecidos são apoio e não geram confiança nem alerta
+  const modoLlm = dados.modo_configurado === 'llm';
   const conf = document.getElementById('sev-confianca');
-  conf.textContent = ROTULO_CONFIANCA[dados.confianca] || '';
-  conf.className = `sev-confianca sev-confianca-${dados.confianca || 'media'}`;
+  conf.textContent = modoLlm ? 'Sugestão do modelo (sem cálculo de confiança): confira os achados parecidos abaixo como apoio.' : (ROTULO_CONFIANCA[dados.confianca] || '');
+  conf.className = `sev-confianca sev-confianca-${modoLlm ? 'media' : (dados.confianca || 'media')}`;
+  document.querySelector('#sev-evidencias-box summary').textContent = modoLlm ? 'Achados parecidos (apoio)' : 'Achados parecidos já classificados (evidências)';
   const alerta = document.getElementById('sev-alerta');
   const texto = dados.alerta || dados.aviso_base || '';
   alerta.style.display = texto ? 'block' : 'none';

@@ -8,6 +8,7 @@ const SEGREDOS_DE_EXEMPLO = [
 ];
 const TAMANHO_MINIMO_SEGREDO = 32;
 const { validarUrlOllama } = require('./services/iaLocal');
+const { modoSeveridade } = require('./services/classificador');
 
 const COMANDO_GERAR = 'node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"';
 
@@ -16,6 +17,11 @@ function validarConfiguracao(env = process.env) {
   // Sprint VI: a IA é 100% local; OLLAMA_URL precisa apontar para a própria máquina
   try {
     validarUrlOllama(env.OLLAMA_URL);
+  } catch (erro) {
+    erros.push(erro.message);
+  }
+  try {
+    modoSeveridade(env);
   } catch (erro) {
     erros.push(erro.message);
   }

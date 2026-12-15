@@ -48,13 +48,14 @@ function resumir(previsoes, rotuloModo) {
   return resumo;
 }
 
-// Modelo escolhido: maior acurácia no modo híbrido; empate → menor tempo médio (depois, ordem alfabética)
-function escolherModelo(modelos) {
-  const nomes = Object.keys(modelos).filter((m) => modelos[m].hibrido);
+// Modelo escolhido: maior acurácia no modo de severidade configurado (IA_MODO_SEVERIDADE; padrão "llm");
+// empate → menor tempo médio (depois, ordem alfabética)
+function escolherModelo(modelos, modo = c.modoSeveridade()) {
+  const nomes = Object.keys(modelos).filter((m) => modelos[m][modo]);
   if (!nomes.length) return null;
-  nomes.sort((a, b) => modelos[b].hibrido.acuracia - modelos[a].hibrido.acuracia
-    || modelos[a].hibrido.tempo_medio_ms - modelos[b].hibrido.tempo_medio_ms || a.localeCompare(b));
-  return { modelo: nomes[0], criterio: 'maior acurácia no modo híbrido; empate decidido pelo menor tempo médio' };
+  nomes.sort((a, b) => modelos[b][modo].acuracia - modelos[a][modo].acuracia
+    || modelos[a][modo].tempo_medio_ms - modelos[b][modo].tempo_medio_ms || a.localeCompare(b));
+  return { modelo: nomes[0], modo, criterio: `maior acurácia no modo ${modo === 'hibrido' ? 'híbrido' : 'LLM puro'}; empate decidido pelo menor tempo médio` };
 }
 
 // itens: [{ id, titulo, descricao, severidade }]. Devolve o resultado completo (também serializado em avaliacao.json).

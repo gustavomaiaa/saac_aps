@@ -101,19 +101,30 @@ test('avaliação: kNN, LLM e híbrido com métricas conhecidas (acurácia, matr
   }
 });
 
-test('avaliação: com 2 modelos escolhe o de maior acurácia no híbrido; empate decide pelo menor tempo', async () => {
-  const lento = (fn) => (corpo) => fn(corpo);
-  ollama.respostaFn = (corpo) => {
-    const base = modeloFalso({ errosHibrido: corpo.model === 'ruim' ? [1, 2, 3] : [] })(corpo);
-    return base;
-  };
-  const r = await executar(['ruim', 'bom'], { modos: ['hibrido'] });
+test('avaliação: escolhe o modelo de maior acurácia no modo configurado (llm por padrão); empate decide pelo menor tempo', async () => {
+  ollama.respostaFn = (corpo) => modeloFalso({
+    errosLlm: corpo.model === 'ruim' ? [1, 2, 3] : [], errosHibrido: corpo.model === 'ruim' ? [1, 2, 3] : [],
+  })(corpo);
+  const r = await executar(['ruim', 'bom'], { modos: ['llm', 'hibrido'] });
   assert.ok(r.modelos.bom.hibrido.acuracia > r.modelos.ruim.hibrido.acuracia);
-  assert.strictEqual(r.escolhido.modelo, 'bom');
+  assert.deepStrictEqual([r.escolhido.modelo, r.escolhido.modo], ['bom', 'llm']); // padrão: LLM puro
+  assert.match(r.escolhido.criterio, /LLM puro/);
   assert.strictEqual(r.knn, null); // o modo kNN não foi pedido
-  assert.strictEqual(r.modelos.bom.llm, undefined);
-  void lento;
-  const empate = avaliacao.escolherModelo({ a: { hibrido: { acuracia: 90, tempo_medio_ms: 5000 } }, b: { hibrido: { acuracia: 90, tempo_medio_ms: 2000 } } });
+  const so = await executar(['bom'], { modos: ['hibrido'] });
+  assert.strictEqual(so.escolhido, null); // o modo configurado (llm) não foi avaliado
+  assert.strictEqual(so.modelos.bom.llm, undefined);
+
+  // o modo configurado muda a escolha quando os modelos se comportam diferente em cada modo
+  const m = { a: { llm: { acuracia: 90, tempo_medio_ms: 1000 }, hibrido: { acuracia: 50, tempo_medio_ms: 1000 } }, b: { llm: { acuracia: 80, tempo_medio_ms: 1000 }, hibrido: { acuracia: 70, tempo_medio_ms: 1000 } } };
+  assert.strictEqual(avaliacao.escolherModelo(m).modelo, 'a');
+  assert.strictEqual(avaliacao.escolherModelo(m, 'llm').modelo, 'a');
+  const hib = avaliacao.escolherModelo(m, 'hibrido');
+  assert.deepStrictEqual([hib.modelo, hib.modo], ['b', 'hibrido']);
+  assert.match(hib.criterio, /modo híbrido/);
+  process.env.IA_MODO_SEVERIDADE = 'hibrido';
+  try { assert.strictEqual(avaliacao.escolherModelo(m).modelo, 'b'); } finally { delete process.env.IA_MODO_SEVERIDADE; }
+
+  const empate = avaliacao.escolherModelo({ a: { llm: { acuracia: 90, tempo_medio_ms: 5000 } }, b: { llm: { acuracia: 90, tempo_medio_ms: 2000 } } });
   assert.strictEqual(empate.modelo, 'b');
   assert.strictEqual(avaliacao.escolherModelo({}), null);
 });
