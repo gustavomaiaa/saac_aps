@@ -1,5 +1,5 @@
 {
-  "gerado_em": "2026-12-14T19:47:35.475Z",
+  "gerado_em": "2026-12-15T16:13:28.671Z",
   "k": 5,
   "itens": 48,
   "por_severidade": {
@@ -14,7 +14,7 @@
     "acertos": 11,
     "acuracia": 22.9,
     "erro_ordinal_medio": 1,
-    "tempo_medio_ms": 1400,
+    "tempo_medio_ms": 589,
     "saidas_invalidas": 0,
     "taxa_invalida": 0,
     "matriz_confusao": {
@@ -59,10 +59,10 @@
       "llm": {
         "modo": "llm",
         "itens": 48,
-        "acertos": 32,
-        "acuracia": 66.7,
-        "erro_ordinal_medio": 0.354,
-        "tempo_medio_ms": 1376,
+        "acertos": 33,
+        "acuracia": 68.8,
+        "erro_ordinal_medio": 0.333,
+        "tempo_medio_ms": 2047,
         "saidas_invalidas": 0,
         "taxa_invalida": 0,
         "matriz_confusao": {
@@ -75,31 +75,31 @@
           },
           "Alto": {
             "Crítico": 0,
-            "Alto": 7,
-            "Médio": 5,
+            "Alto": 6,
+            "Médio": 6,
             "Baixo": 0,
             "inválida": 0
           },
           "Médio": {
             "Crítico": 0,
-            "Alto": 1,
-            "Médio": 10,
+            "Alto": 0,
+            "Médio": 11,
             "Baixo": 1,
             "inválida": 0
           },
           "Baixo": {
             "Crítico": 0,
             "Alto": 0,
-            "Médio": 6,
-            "Baixo": 6,
+            "Médio": 5,
+            "Baixo": 7,
             "inválida": 0
           }
         },
         "recall_por_severidade": {
           "Crítico": 75,
-          "Alto": 58.3,
-          "Médio": 83.3,
-          "Baixo": 50
+          "Alto": 50,
+          "Médio": 91.7,
+          "Baixo": 58.3
         }
       },
       "hibrido": {
@@ -107,15 +107,15 @@
         "itens": 48,
         "acertos": 27,
         "acuracia": 56.3,
-        "erro_ordinal_medio": 0.458,
-        "tempo_medio_ms": 3105,
+        "erro_ordinal_medio": 0.438,
+        "tempo_medio_ms": 2519,
         "saidas_invalidas": 0,
         "taxa_invalida": 0,
         "matriz_confusao": {
           "Crítico": {
             "Crítico": 10,
-            "Alto": 1,
-            "Médio": 1,
+            "Alto": 2,
+            "Médio": 0,
             "Baixo": 0,
             "inválida": 0
           },
@@ -163,7 +163,7 @@
         "acertos": 38,
         "acuracia": 79.2,
         "erro_ordinal_medio": 0.208,
-        "tempo_medio_ms": 4102,
+        "tempo_medio_ms": 4720,
         "saidas_invalidas": 0,
         "taxa_invalida": 0,
         "matriz_confusao": {
@@ -206,16 +206,16 @@
       "hibrido": {
         "modo": "hibrido",
         "itens": 48,
-        "acertos": 31,
-        "acuracia": 64.6,
-        "erro_ordinal_medio": 0.354,
-        "tempo_medio_ms": 5897,
+        "acertos": 33,
+        "acuracia": 68.8,
+        "erro_ordinal_medio": 0.313,
+        "tempo_medio_ms": 5371,
         "saidas_invalidas": 0,
         "taxa_invalida": 0,
         "matriz_confusao": {
           "Crítico": {
-            "Crítico": 6,
-            "Alto": 6,
+            "Crítico": 7,
+            "Alto": 5,
             "Médio": 0,
             "Baixo": 0,
             "inválida": 0
@@ -237,23 +237,23 @@
           "Baixo": {
             "Crítico": 0,
             "Alto": 0,
-            "Médio": 8,
-            "Baixo": 4,
+            "Médio": 7,
+            "Baixo": 5,
             "inválida": 0
           }
         },
         "recall_por_severidade": {
-          "Crítico": 50,
+          "Crítico": 58.3,
           "Alto": 75,
           "Médio": 100,
-          "Baixo": 33.3
+          "Baixo": 41.7
         },
         "concordancia": {
-          "concordam": 11,
-          "divergem": 37,
-          "taxa_concordancia": 22.9,
-          "acuracia_quando_concordam": 36.4,
-          "acuracia_quando_divergem": 73
+          "concordam": 9,
+          "divergem": 39,
+          "taxa_concordancia": 18.8,
+          "acuracia_quando_concordam": 44.4,
+          "acuracia_quando_divergem": 74.4
         }
       }
     },
@@ -261,10 +261,10 @@
       "llm": {
         "modo": "llm",
         "itens": 48,
-        "acertos": 34,
-        "acuracia": 70.8,
-        "erro_ordinal_medio": 0.313,
-        "tempo_medio_ms": 2790,
+        "acertos": 35,
+        "acuracia": 72.9,
+        "erro_ordinal_medio": 0.292,
+        "tempo_medio_ms": 3111,
         "saidas_invalidas": 0,
         "taxa_invalida": 0,
         "matriz_confusao": {
@@ -285,8 +285,8 @@
           "Médio": {
             "Crítico": 0,
             "Alto": 0,
-            "Médio": 3,
-            "Baixo": 9,
+            "Médio": 4,
+            "Baixo": 8,
             "inválida": 0
           },
           "Baixo": {
@@ -300,19 +300,19 @@
         "recall_por_severidade": {
           "Crítico": 91.7,
           "Alto": 66.7,
-          "Médio": 25,
+          "Médio": 33.3,
           "Baixo": 100
         }
       },
       "hibrido": {
         "modo": "hibrido",
         "itens": 48,
-        "acertos": 33,
-        "acuracia": 68.8,
-        "erro_ordinal_medio": 0.326,
-        "tempo_medio_ms": 4604,
-        "saidas_invalidas": 2,
-        "taxa_invalida": 4.2,
+        "acertos": 35,
+        "acuracia": 72.9,
+        "erro_ordinal_medio": 0.313,
+        "tempo_medio_ms": 3870,
+        "saidas_invalidas": 0,
+        "taxa_invalida": 0,
         "matriz_confusao": {
           "Crítico": {
             "Crítico": 9,
@@ -322,8 +322,8 @@
             "inválida": 0
           },
           "Alto": {
-            "Crítico": 1,
-            "Alto": 8,
+            "Crítico": 0,
+            "Alto": 9,
             "Médio": 1,
             "Baixo": 2,
             "inválida": 0
@@ -332,29 +332,29 @@
             "Crítico": 0,
             "Alto": 0,
             "Médio": 5,
-            "Baixo": 6,
-            "inválida": 1
+            "Baixo": 7,
+            "inválida": 0
           },
           "Baixo": {
             "Crítico": 0,
             "Alto": 0,
             "Médio": 0,
-            "Baixo": 11,
-            "inválida": 1
+            "Baixo": 12,
+            "inválida": 0
           }
         },
         "recall_por_severidade": {
           "Crítico": 75,
-          "Alto": 66.7,
+          "Alto": 75,
           "Médio": 41.7,
-          "Baixo": 91.7
+          "Baixo": 100
         },
         "concordancia": {
-          "concordam": 13,
+          "concordam": 15,
           "divergem": 33,
-          "taxa_concordancia": 27.1,
-          "acuracia_quando_concordam": 61.5,
-          "acuracia_quando_divergem": 75.8
+          "taxa_concordancia": 31.3,
+          "acuracia_quando_concordam": 60,
+          "acuracia_quando_divergem": 78.8
         }
       }
     }
@@ -443,7 +443,7 @@
         {
           "id": 14,
           "real": "Alto",
-          "previsto": "Alto",
+          "previsto": "Médio",
           "knn": null
         },
         {
@@ -509,7 +509,7 @@
         {
           "id": 25,
           "real": "Médio",
-          "previsto": "Alto",
+          "previsto": "Médio",
           "knn": null
         },
         {
@@ -623,7 +623,7 @@
         {
           "id": 44,
           "real": "Baixo",
-          "previsto": "Médio",
+          "previsto": "Baixo",
           "knn": null
         },
         {
@@ -703,7 +703,7 @@
         {
           "id": 9,
           "real": "Crítico",
-          "previsto": "Médio",
+          "previsto": "Alto",
           "knn": "Crítico"
         },
         {
@@ -1303,7 +1303,7 @@
         {
           "id": 12,
           "real": "Crítico",
-          "previsto": "Alto",
+          "previsto": "Crítico",
           "knn": "Alto"
         },
         {
@@ -1471,7 +1471,7 @@
         {
           "id": 40,
           "real": "Baixo",
-          "previsto": "Médio",
+          "previsto": "Baixo",
           "knn": "Médio"
         },
         {
@@ -1727,7 +1727,7 @@
         {
           "id": 34,
           "real": "Médio",
-          "previsto": "Baixo",
+          "previsto": "Médio",
           "knn": null
         },
         {
@@ -1957,7 +1957,7 @@
         {
           "id": 24,
           "real": "Alto",
-          "previsto": "Crítico",
+          "previsto": "Alto",
           "knn": "Baixo"
         },
         {
@@ -2023,7 +2023,7 @@
         {
           "id": 35,
           "real": "Médio",
-          "previsto": null,
+          "previsto": "Baixo",
           "knn": "Baixo"
         },
         {
@@ -2035,7 +2035,7 @@
         {
           "id": 37,
           "real": "Baixo",
-          "previsto": null,
+          "previsto": "Baixo",
           "knn": "Baixo"
         },
         {
@@ -2108,10 +2108,11 @@
     }
   },
   "escolhido": {
-    "modelo": "qwen2.5:7b",
-    "criterio": "maior acurácia no modo híbrido; empate decidido pelo menor tempo médio"
+    "modelo": "llama3.1:8b",
+    "modo": "llm",
+    "criterio": "maior acurácia no modo LLM puro; empate decidido pelo menor tempo médio"
   },
-  "duracao_s": 69832,
+  "duracao_s": 982,
   "amostra": "dataset completo",
   "maquina": "13th Gen Intel(R) Core(TM) i5-13420H, 16 GB de RAM, win32"
 }
