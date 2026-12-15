@@ -309,7 +309,7 @@ router.get('/relatorio-auditoria/:id', limitarIAGeracao, asyncHandler(async (req
     if (!r) return res.status(404).json({ sucesso: false, erro: 'Auditoria não encontrada.' });
     const usoId = registrarUso({
       usuarioId: req.usuario.id, tipo: 'relatorio', modelo: r.modelo || ia.configuracao().modelo, tempoMs: r.tempo_ms,
-      detalhe: { auditoria_id: id, gerada_por_ia: r.gerada_por_ia, motivo_fallback: r.motivo_fallback, fatos: r.fatos.length, tempo_ia_ms: r.tempo_ia_ms },
+      detalhe: { auditoria_id: id, gerada_por_ia: r.gerada_por_ia, motivo_fallback: r.motivo_fallback, fatos: r.fatos.length, tentativas: r.tentativas, tempo_ia_ms: r.tempo_ia_ms },
     });
     return res.status(200).json({
       sucesso: true,

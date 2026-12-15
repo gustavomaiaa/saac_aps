@@ -93,3 +93,18 @@ test('auditoria sem achados, inexistente, id inválido, sem login e limite por u
     assert.strictEqual((await gerar(aud.id, B.token)).status, 429);
   } finally { delete process.env.IA_LIMITE_POR_MINUTO; }
 });
+
+test('primeira narrativa reprovada (sem citação) → segunda tentativa válida é usada; duas reprovadas → texto fixo', async () => {
+  const C = await h.novoUsuario('Carla'); // usuário novo: o limite por minuto de Ana já foi usado pelos testes anteriores
+  let chamadas = 0;
+  texto = () => { chamadas += 1; return chamadas === 1 ? 'A auditoria tem 2 achados, sendo 1 crítico.' : 'A auditoria tem 2 achados, sendo 1 crítico [2].'; };
+  const r = await gerar(aud.id, C.token);
+  assert.strictEqual(r.corpo.gerada_por_ia, true);
+  assert.strictEqual(chamadas, 2);
+  assert.strictEqual(JSON.parse(h.db.prepare('SELECT detalhe FROM ia_uso WHERE id = ?').get(r.corpo.uso_id).detalhe).tentativas, 2);
+  chamadas = 0;
+  texto = () => { chamadas += 1; return 'Sem citações em nenhuma tentativa.'; };
+  const r2 = await gerar(aud.id, C.token);
+  assert.strictEqual(r2.corpo.gerada_por_ia, false);
+  assert.strictEqual(chamadas, 2);
+});
