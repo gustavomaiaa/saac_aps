@@ -32,29 +32,36 @@ flowchart LR
 
 ## 3. Pipelines
 
-### 3.1 Severidade híbrida (kNN + LLM)
+### 3.1 Severidade: modo `llm` (padrão) e modo `hibrido`
+
+A variável `IA_MODO_SEVERIDADE` (`llm` | `hibrido`, padrão **`llm`**; valor inválido impede o servidor de iniciar) escolhe o modo. **Decisão baseada no benchmark** (seção 6): o híbrido não superou o LLM puro, então o padrão é o LLM puro, e o kNN continua na tela como **apoio** ("achados parecidos (apoio)"), sem influenciar a decisão nem a confiança. O modo híbrido segue disponível por configuração e pelo benchmark.
 
 ```mermaid
 flowchart TD
     T[Título + descrição digitados] --> E[Embedding nomic-embed-text]
-    E --> K[kNN K=5 sobre achados já classificados<br/>voto ponderado pela similaridade]
-    T --> P[Prompt: critérios de severidade + vizinhos<br/>como exemplos delimitados]
-    K --> P
-    P --> L[LLM com JSON Schema<br/>severidade, justificativa, confiança]
+    E --> K[kNN K=5 sobre achados já classificados]
+    T --> P[Prompt: critérios de severidade<br/>modo hibrido: + vizinhos como exemplos delimitados]
+    K -. só no modo hibrido .-> P
+    P --> L[LLM com JSON Schema<br/>severidade, justificativa, confiança do modelo]
     L --> V[Validação: enum, justificativa sem lei/artigo/número novo]
-    V --> C{Código compara<br/>LLM x kNN}
-    K --> C
+    V --> M{IA_MODO_SEVERIDADE}
+    M -- llm padrão --> S1[Severidade do LLM<br/>sem confiança calculada, sem alerta]
+    M -- hibrido --> C{Código compara<br/>LLM x kNN}
+    K -. voto ponderado .-> C
     C -- concordam --> A[Confiança ALTA]
     C -- divergem --> B[Confiança BAIXA + alerta]
-    C -- sem vizinhos --> M[Confiança MÉDIA]
-    A --> R[Sugestão + evidências com link<br/>Aceitar ou Descartar]
+    C -- sem vizinhos --> X[Confiança MÉDIA]
+    K --> AP[Achados parecidos com link:<br/>apoio no modo llm, evidência no hibrido]
+    S1 --> R[Sugestão + achados parecidos<br/>Aceitar ou Descartar]
+    A --> R
     B --> R
-    M --> R
+    X --> R
+    AP --> R
     R --> U[(ia_uso)]
 ```
 
-A severidade final é a do **LLM**; o kNN fornece exemplos e a medida de concordância. **Quem decide a confiança é o código**: o modelo dizer "alta" não altera nada (há teste).
-Os critérios de severidade estão em [CRITERIOS_SEVERIDADE.md](CRITERIOS_SEVERIDADE.md) e fazem parte do prompt.
+A severidade final é sempre a do **LLM**. No modo `llm` os vizinhos só são exibidos. No modo `hibrido` o kNN fornece exemplos e a medida de concordância, e **quem decide a confiança é o código**: o modelo dizer "alta" não altera nada (há teste).
+Os critérios de severidade estão em [CRITERIOS_SEVERIDADE.md](CRITERIOS_SEVERIDADE.md) e fazem parte do prompt nos dois modos.
 
 ### 3.2 Importar relatório (com revisão humana)
 
@@ -117,9 +124,9 @@ a mesma validação do 3.3 reprova números inventados, citações inexistentes 
 
 ## 5. Limitações
 
-- **Modelos pequenos erram.** A sugestão é apoio, não decisão; a confiança "alta" significa concordância entre dois métodos, não certeza.
+- **Modelos pequenos erram** (o melhor medido acertou 79,2% no dataset de teste). A sugestão é apoio, não decisão; no modo `hibrido`, a confiança "alta" significa concordância entre dois métodos, não certeza.
 - O **dataset de avaliação** (48 achados fictícios) é pequeno; os números servem para escolher o modelo, não prometem o mesmo desempenho em dados reais.
-- Com poucos achados classificados, o kNN tem pouco sinal: a similaridade por embeddings captura o **assunto**, não a gravidade (ver resultados).
+- O kNN tem pouco sinal para a gravidade: a similaridade por embeddings captura o **assunto**, não a severidade (ver 6.2); por isso ele é só apoio no modo padrão.
 - A validação garante a **ligação com os fatos**, não a correção do raciocínio: a redação do modelo pode conter generalizações e deve ser revisada.
 - A defesa contra *prompt injection* é em camadas (delimitação + validação + o modelo não age); não é garantia absoluta.
 - O Pergunte ao SAAC cobre as ferramentas listadas; perguntas fora delas recebem "não consegui responder com os dados do sistema".
@@ -128,46 +135,48 @@ a mesma validação do 3.3 reprova números inventados, citações inexistentes 
 
 ## 6. Resultados medidos
 
-Fonte: [AVALIACAO.md](AVALIACAO.md) e `avaliacao.json` (gerados por `npm run ia:avaliar`; validação *leave-one-out* em 48 achados fictícios, 12 por severidade).
-Máquina: Intel Core i5-13420H, 16 GB de RAM, Windows 11, Ollama local (CPU/GPU conforme o equipamento).
+Fonte: [AVALIACAO.md](AVALIACAO.md) e `avaliacao.json` (gerados por `npm run ia:avaliar` com a configuração final; validação *leave-one-out* em 48 achados fictícios, 12 por severidade).
+Máquina: Intel Core i5-13420H, 16 GB de RAM, Windows 11, Ollama local.
 
-### 6.1 Escolha do modelo (severidade)
+### 6.1 Escolha do modelo e do modo (severidade)
 
 | Modelo | Modo | Acurácia | Erro ordinal médio | Tempo médio | Saídas inválidas |
 |---|---|---:|---:|---:|---:|
-| — (sem LLM) | kNN apenas | 22,9% | 1,00 | 1,4 s* | — |
-| `llama3.2:3b` | LLM apenas | 66,7% | 0,354 | 1,4 s | 0% |
-| `llama3.2:3b` | Híbrido | 56,3% | 0,458 | 3,1 s | 0% |
-| `llama3.1:8b` | LLM apenas | **79,2%** | 0,208 | 4,1 s | 0% |
-| `llama3.1:8b` | Híbrido | 64,6% | 0,354 | 5,9 s | 0% |
-| `qwen2.5:7b` | LLM apenas | 70,8% | 0,313 | 2,8 s | 0% |
-| `qwen2.5:7b` | Híbrido | **68,8%** | 0,326 | 4,6 s | 4,2% (2) |
+| — (sem LLM) | kNN apenas | 22,9% | 1,00 | 0,6 s* | — |
+| `llama3.2:3b` | LLM puro | 68,8% | 0,333 | 2,0 s | 0% |
+| `llama3.2:3b` | Híbrido | 56,3% | 0,438 | 2,5 s | 0% |
+| `llama3.1:8b` | **LLM puro** | **79,2%** | **0,208** | 4,7 s | 0% |
+| `llama3.1:8b` | Híbrido | 68,8% | 0,313 | 5,4 s | 0% |
+| `qwen2.5:7b` | LLM puro | 72,9% | 0,292 | 3,1 s | 0% |
+| `qwen2.5:7b` | Híbrido | 72,9% | 0,313 | 3,9 s | 0% |
 
-\* o tempo do kNN é o do embedding da consulta. A duração total registrada no arquivo (cerca de 19 h) inclui a **suspensão do computador durante a noite**; os tempos por chamada acima não são afetados.
+\* tempo do embedding da consulta.
 
-**Modelo padrão: `qwen2.5:7b`**, pela regra definida para a sprint (maior acurácia no **modo híbrido**, que é o modo usado pelo sistema; empate decide pelo menor tempo). Basta `OLLAMA_MODEL` para trocar.
+**Configuração padrão: `llama3.1:8b` com `IA_MODO_SEVERIDADE=llm`** (maior acurácia e menor erro ordinal medidos). `OLLAMA_MODEL` e `IA_MODO_SEVERIDADE` continuam configuráveis.
 
-### 6.2 O que os números dizem (sem maquiagem)
+### 6.2 Por que o padrão mudou (decisão baseada nos números)
 
-- **O kNN sozinho é fraco** (22,9%, abaixo do acaso de 25%): a similaridade por embeddings captura o *assunto* do achado, não a *gravidade*. No dataset de teste há assuntos parecidos com severidades diferentes.
-- **No benchmark, o híbrido ficou abaixo do "só LLM" nos três modelos** (por exemplo `llama3.1:8b`: 79,2% → 64,6%). Os exemplos vizinhos, quando de severidade diferente, puxam o modelo para o lado errado. A melhor configuração medida para acurácia pura é `llama3.1:8b` em modo LLM (79,2%, erro ordinal 0,208).
-- **A confiança "alta" (concordância) não foi um bom indicador neste dataset**: com `llama3.1:8b`, a acurácia foi 36,4% quando LLM e kNN concordaram e 73% quando divergiram. Por isso a tela descreve a confiança literalmente ("a IA e os achados parecidos concordam") e mostra as evidências para o auditor julgar.
-- O dataset é pequeno (48 itens, 4 por tema); com uma base real, maior e do próprio órgão, o kNN tende a ter mais sinal. **Próximo passo recomendado:** reavaliar com dados reais e decidir se o modo padrão deve ser o LLM puro com os vizinhos só como evidência.
-- A escolha do modelo padrão seguiu a regra pré-definida; os números acima permitem ao professor e ao usuário verificar essa decisão.
+Numa primeira versão o padrão era o modo híbrido, escolhido pela regra "maior acurácia no híbrido" (`qwen2.5:7b`, 68,8%). O benchmark mostrou que isso era o caminho errado:
 
-### 6.3 Tempos reais por funcionalidade (`qwen2.5:7b`, Ollama local, modelo já carregado)
+- **O híbrido não superou o LLM puro em nenhum modelo, em duas execuções independentes.** Na execução anterior: `llama3.1:8b` 79,2% (LLM) × 64,6% (híbrido); `llama3.2:3b` 66,7% × 56,3%; `qwen2.5:7b` 70,8% × 68,8%. Na execução final, o melhor caso do híbrido foi um empate (`qwen2.5:7b`, 72,9%). A variação entre execuções é de alguns pontos (temperatura 0,1, não zero), mas a conclusão se repete.
+- **O kNN sozinho é fraco** (22,9%, abaixo do acaso de 25%): a similaridade por embeddings captura o *assunto* do achado, não a *gravidade*. No dataset há assuntos parecidos com severidades diferentes, e os exemplos vizinhos puxam o modelo para o lado errado.
+- **A confiança por concordância não foi um bom indicador:** com `llama3.1:8b` a acurácia foi 44,4% quando LLM e kNN concordaram e 74,4% quando divergiram (com `qwen2.5:7b`, 60% × 78,8%). Por isso, no modo padrão não se calcula confiança.
+- **Decisão:** o kNN deixa de influenciar a decisão e fica como **apoio**: a tela mostra "achados parecidos (apoio)" com link, para o auditor conferir, sem alterar a severidade nem rotular confiança. O código do modo híbrido foi **mantido** (`IA_MODO_SEVERIDADE=hibrido` e o benchmark), para reavaliar quando houver uma base real maior.
+- O dataset é pequeno (48 itens fictícios): os números orientam a escolha, não prometem o mesmo desempenho em dados reais.
 
-Rodada manual curta contra o Ollama real, banco temporário com os dados de demonstração. A primeira chamada paga a **carga do modelo** (29 s nesta rodada; na primeira vez após o download chegou a 158 s por causa do disco); depois, `OLLAMA_KEEP_ALIVE` mantém o modelo na memória.
+### 6.3 Tempos reais por funcionalidade (`llama3.1:8b`, modo `llm`, Ollama local, modelo carregado)
+
+Rodada manual contra o Ollama real, banco temporário com os dados de demonstração. A primeira chamada paga a **carga do modelo** (20 s nesta rodada; já chegou a 158 s na primeira vez após o download, por causa do disco); depois, `OLLAMA_KEEP_ALIVE` o mantém na memória.
 
 | Funcionalidade | Exemplo | Tempo | Resultado |
 |---|---|---:|---|
-| Severidade híbrida | "Compra emergencial repetida sem justificativa" | 2,4 s | Alto, 5 evidências |
-| | "Atraso na publicação de relatórios" | 2,7 s | Baixo, 5 evidências |
-| | "Pagamento a fornecedor sem nota fiscal" (R$ 200.000,00) | 2,6 s | Alto, 5 evidências |
-| Importar relatório | relatório de exemplo (3.230 caracteres) | 59,7 s | 7 candidatos, 0 descartados (2 deles quase repetidos: "Diárias..." aparece duas vezes) |
-| Pergunte ao SAAC | "Quantos achados críticos estão em aberto?" | 4,6 s | `contarAchados` → "Há 1 achado crítico..." |
-| | "Quais órgãos têm o pior índice de conformidade?" | 4,8 s | `topOrgaos` |
-| | "Quais achados estão atrasados na Prefeitura?" | 6,4 s | `contarAchados` + `listarAtrasados` |
-| Resumo executivo | 3 auditorias de demonstração | 2,1 a 4,7 s | narrativa da IA validada nas 3 (depois da correção descrita abaixo) |
+| Severidade | "Compra emergencial repetida sem justificativa" | 6,0 s | Alto, 5 achados parecidos (apoio) |
+| | "Atraso na publicação de relatórios" | 2,8 s | Baixo |
+| | "Pagamento a fornecedor sem nota fiscal" | 2,9 s | Alto |
+| Importar relatório | relatório de exemplo (3.268 caracteres, 2 blocos) | **63,0 s** | 6 candidatos, 1 descartado |
+| Pergunte ao SAAC | "Quantos achados críticos estão em aberto?" | 5,7 s | `contarAchados` |
+| | "Quais órgãos têm o pior índice de conformidade?" | 8,0 s | `topOrgaos` (resposta em texto fixo: a validação reprovou a redação do modelo) |
+| | "Quais achados estão atrasados na Prefeitura?" | 7,3 s | `listarAtrasados` |
+| Resumo executivo | 3 auditorias de demonstração | 5,1 a 5,8 s | narrativa da IA validada nas 3 |
 
-**Achado da rodada real:** na primeira passada, 2 dos 3 resumos executivos foram reprovados pelo validador porque o modelo **esqueceu as citações** `[n]` (os números estavam corretos). O prompt ganhou um exemplo de formato e há uma segunda tentativa; com isso os 3 passaram. Quando as duas tentativas falham, o texto fixo continua sendo a rede de segurança.
+**Nenhum recurso passou de 90 s com o modelo carregado nestes exemplos. Ressalva importante: a importação cresce com o tamanho do relatório** (cerca de 30 s por bloco de ~2.000 caracteres). Um relatório de 6.000 caracteres (3 blocos) já passa de 90 s, e o máximo de 40.000 caracteres (até 30 blocos) pode levar vários minutos; a tela avisa que "pode levar de alguns segundos a alguns minutos". Para relatórios grandes, `OLLAMA_MODEL=llama3.2:3b` ou `qwen2.5:7b` reduz o tempo (cerca de 35% a 55% menos por chamada, com acurácia menor na severidade).

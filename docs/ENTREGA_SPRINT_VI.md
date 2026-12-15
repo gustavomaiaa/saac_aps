@@ -6,7 +6,7 @@
 |------|-----|
 | Repositório | https://github.com/gustavomaiaa/saac_aps |
 | Sprint (milestone) | https://github.com/gustavomaiaa/saac_aps/milestone/5 |
-| Funcionalidade de IA (detalhada) — Classificador híbrido de severidade com avaliação medida | https://github.com/gustavomaiaa/saac_aps/issues/38 |
+| Funcionalidade de IA (detalhada) — Classificador de severidade com avaliação medida | https://github.com/gustavomaiaa/saac_aps/issues/38 |
 | Funcionalidade de negócio (detalhada) — Auditorias | https://github.com/gustavomaiaa/saac_aps/issues/39 |
 | Importar relatório de auditoria com IA | https://github.com/gustavomaiaa/saac_aps/issues/40 |
 | Pergunte ao SAAC | https://github.com/gustavomaiaa/saac_aps/issues/41 |
@@ -31,8 +31,8 @@
 
 ## O que entrou e o que não entrou
 
-Entrou tudo o que foi planejado: **N** Auditorias, **A** classificador híbrido com avaliação, **B** importação de relatório, **C** Pergunte ao SAAC e **D** resumo executivo. Nada foi cortado.
-Pontos que merecem atenção na apresentação (registrados com franqueza em `docs/ia/ARQUITETURA_IA.md`): o kNN sozinho acerta pouco (22,9%) e, neste dataset pequeno, o modo híbrido ficou abaixo do LLM puro; o modelo padrão (`qwen2.5:7b`) foi escolhido pela regra "maior acurácia no modo híbrido".
+Entrou tudo o que foi planejado: **N** Auditorias, **A** classificador de severidade (modo `llm` padrão e modo `hibrido`) com avaliação, **B** importação de relatório, **C** Pergunte ao SAAC e **D** resumo executivo. Nada foi cortado.
+Pontos que merecem atenção na apresentação (registrados com franqueza em `docs/ia/ARQUITETURA_IA.md`): o kNN sozinho acerta pouco (22,9%) e, neste dataset pequeno, o modo híbrido não superou o LLM puro. Por isso o padrão é `llama3.1:8b` em modo `llm` (79,2% de acurácia), com os achados parecidos como apoio; o código do híbrido foi mantido (`IA_MODO_SEVERIDADE=hibrido`).
 
 ## Antes de enviar
 

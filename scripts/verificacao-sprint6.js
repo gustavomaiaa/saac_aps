@@ -151,7 +151,7 @@ async function main() {
     await selecionar('#achado-orgao', 'Prefeitura Municipal');
     await p.click('#btn-sugerir-sev');
     await p.locator('#sev-resultado').waitFor({ state: 'visible', timeout: 15000 });
-    await print('achado-severidade-hibrida');
+    await print('achado-severidade-achados-parecidos-apoio');
     await p.keyboard.press('Escape');
 
     // ---------- Importar relatório com revisão ----------

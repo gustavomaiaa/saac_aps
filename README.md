@@ -59,7 +59,7 @@ Stack: Node.js + Express, SQLite nativo (`node:sqlite`), JWT, HTML/CSS/JavaScrip
 | RF24 | **Auditorias** (Sprint VI): cadastro, estados (Planejada → Em execução → Concluída/Cancelada), vínculo de achados do mesmo órgão e indicadores calculados por SQL |
 | RF25 | Conclusão de auditoria com regras: ao menos 1 achado (ou justificativa de "sem achados") e nenhum Crítico "Em aberto" sem plano de ação; reabertura só por administrador |
 | RF26 | Relatório imprimível e CSV por auditoria |
-| RF27 | **Classificador híbrido de severidade** (kNN por embeddings + LLM) com confiança, evidências (achados parecidos) e avaliação medida (`npm run ia:avaliar`) |
+| RF27 | **Classificador de severidade** com modo configurável (`IA_MODO_SEVERIDADE`): `llm` (padrão, LLM puro com achados parecidos como apoio) ou `hibrido` (kNN + LLM com confiança), e avaliação medida (`npm run ia:avaliar`) |
 | RF28 | Tela **Qualidade da IA** (administrador): aceitação por tipo de uso, tempos, modelo atual e último benchmark |
 | RF29 | **Importar relatório de auditoria**: a IA extrai candidatos a achado, o auditor revisa e só então grava |
 | RF30 | **Pergunte ao SAAC**: perguntas em linguagem natural respondidas só com consultas prontas ao banco, com fontes visíveis |
@@ -71,7 +71,7 @@ Stack: Node.js + Express, SQLite nativo (`node:sqlite`), JWT, HTML/CSS/JavaScrip
 flowchart LR
     N["Navegador<br/>(HTML/CSS/JS puro)"] -->|"HTTP + JWT<br/>JSON"| E["API Express<br/>routes → services → db"]
     E -->|"node:sqlite"| S[("SQLite<br/>saac.db")]
-    E -->|"HTTP local<br/>/api/generate"| O["Ollama<br/>qwen2.5:7b<br/>(na própria máquina)"]
+    E -->|"HTTP local<br/>/api/generate"| O["Ollama<br/>llama3.1:8b<br/>(na própria máquina)"]
 ```
 
 Dentro do backend, as responsabilidades ficam em camadas:
@@ -201,7 +201,7 @@ No dashboard, os "Fatos calculados" ficam recolhidos e a "Interpretação da IA"
 (defesa em camadas contra *prompt injection*; não é garantia absoluta — ver limitações). Se o Ollama estiver desligado, o restante do sistema continua
 funcionando e a IA informa "IA local indisponível. Verifique se o Ollama está em execução."
 
-### 5.1 Sprint VI: IA 100% local, híbrida e validada
+### 5.1 Sprint VI: IA 100% local e validada
 
 Arquitetura completa (diagramas, segurança, limitações e métricas reais): [docs/ia/ARQUITETURA_IA.md](docs/ia/ARQUITETURA_IA.md).
 Metas e critérios da sprint: [docs/SPRINT_VI.md](docs/SPRINT_VI.md).
@@ -217,11 +217,17 @@ A saída estruturada usa **JSON Schema** no campo `format` do Ollama; `keep_aliv
 
 | Funcionalidade | Onde | O que a IA faz | O que o código garante |
 |---|---|---|---|
-| Severidade híbrida | Cadastro de achado, `POST /api/ia/severidade` | LLM sugere severidade e justificativa | kNN (K=5) por embeddings sobre achados já classificados; concordância → confiança alta; divergência → baixa e alerta; evidências mostradas |
+| Severidade sugerida | Cadastro de achado, `POST /api/ia/severidade` | LLM sugere severidade e justificativa (saída em JSON Schema, validada) | Modo `llm` (padrão): achados parecidos (kNN, K=5) só como apoio, sem influenciar decisão nem confiança. Modo `hibrido`: os vizinhos entram no prompt e a concordância define a confiança (alta/baixa + alerta) |
 | Importar relatório | `importar.html`, `POST /api/ia/importar` | Extrai candidatos a achado de texto de relatório | Trecho de origem literal no texto, números e leis só se existirem no relatório, deduplicação, duplicata marcada por embedding; **nada é gravado antes da confirmação** |
 | Pergunte ao SAAC | `perguntar.html`, `POST /api/ia/perguntar` | Escolhe até 3 ferramentas de uma lista fixa e redige a resposta | Parâmetros validados; SQL fixo no código; resposta só vale se citar fontes [n] reais e números dos fatos; senão, texto fixo; roteador de palavras-chave de reserva |
 | Resumo executivo | `auditoria-relatorio.html`, `GET /api/ia/relatorio-auditoria/:id` | Redige 4 frases sobre os fatos da auditoria | Fatos do SQL; mesma validação de números e citações; texto fixo de reserva |
 | Qualidade da IA | `qualidade-ia.html` (admin) | — | Métricas de `ia_uso` e do último benchmark (`docs/ia/avaliacao.json`) |
+
+**Severidade: llm (padrão) ou hibrido.** O benchmark (`docs/ia/AVALIACAO.md`) mostrou que o modo híbrido (kNN + LLM) **não superou o LLM puro** em nenhum dos 3 modelos
+(melhor LLM puro: `llama3.1:8b`, 79,2%; o kNN sozinho acerta 22,9%, pois embeddings capturam o assunto e não a gravidade). Por isso o padrão é `IA_MODO_SEVERIDADE=llm` com `llama3.1:8b`:
+a severidade vem do LLM puro e os achados parecidos aparecem só como **apoio** ("achados parecidos (apoio)"), sem influenciar a decisão nem a confiança.
+O modo `hibrido` continua disponível por configuração e pelo benchmark. Detalhes e tempos reais: [docs/ia/ARQUITETURA_IA.md](docs/ia/ARQUITETURA_IA.md).
+A importação de relatórios é a funcionalidade mais lenta: cerca de 30 s por bloco de ~2.000 caracteres (o relatório de exemplo levou 63 s); relatórios grandes podem levar vários minutos.
 
 **Avaliação medida.** `npm run ia:avaliar` (script manual, usa o Ollama real) faz validação *leave-one-out* sobre `docs/ia/dataset_severidade.json`
 (48 achados rotulados segundo `docs/ia/CRITERIOS_SEVERIDADE.md`) nos modos kNN, LLM e híbrido e grava `docs/ia/AVALIACAO.md` e `docs/ia/avaliacao.json`.
@@ -257,7 +263,7 @@ Os testes automatizados **nunca** usam o Ollama real: usam `tests/fake-ollama.js
 | RF24 Auditorias | `auditorias.html`, `auditoria.html` | `/api/auditorias`, `/api/auditorias/:id/achados` | `auditorias`, `auditorias-migracao` |
 | RF25 Conclusão e reabertura | `auditoria.html` (estado) | `PUT /api/auditorias/:id` → 409/403 | `auditorias` (regras de transição, crítico sem plano, admin reabre) |
 | RF26 Relatório e CSV da auditoria | `auditoria-relatorio.html` | `GET /api/auditorias/:id/relatorio`, `.../exportar.csv` | `auditorias` |
-| RF27 Severidade híbrida e avaliação | `achados.html` (evidências), `npm run ia:avaliar` | `POST /api/ia/severidade` | `classificador`, `avaliacao-ia`, `ia-severidade-semelhantes` |
+| RF27 Severidade (modos llm e hibrido) e avaliação | `achados.html` (evidências), `npm run ia:avaliar` | `POST /api/ia/severidade` | `classificador`, `avaliacao-ia`, `ia-severidade-semelhantes` |
 | RF28 Qualidade da IA | `qualidade-ia.html` (admin) | `GET /api/ia/qualidade` | `qualidade-ia` |
 | RF29 Importar relatório | `importar.html` | `POST /api/ia/importar`, `POST /api/ia/importar/confirmar` | `importacao` |
 | RF30 Pergunte ao SAAC | `perguntar.html` | `POST /api/ia/perguntar` | `perguntas` (ferramentas, escolha inválida, fora de escopo, injeção, limite) |
@@ -268,13 +274,13 @@ Os testes automatizados **nunca** usam o Ollama real: usam `tests/fake-ollama.js
 ## 7. Como rodar
 
 Requisitos: **Node.js 22.5+** (módulo `node:sqlite`; a partir do **22.13** a busca de achados ignora acentos, veja a seção 13) e, para a IA, o **Ollama**. O CI valida o projeto no **Node 22**
-(`npm ci` + `npm test`, 336 testes), e o desenvolvimento local foi feito no Node 24.
+(`npm ci` + `npm test`, 340 testes), e o desenvolvimento local foi feito no Node 24.
 
 ### 7.1 Ollama (IA local)
 
 ```bash
 # instale em https://ollama.com/download e depois:
-ollama pull qwen2.5:7b           # modelo de texto padrão (escolhido pelo benchmark, ver docs/ia/AVALIACAO.md)
+ollama pull llama3.1:8b           # modelo de texto padrão (o de maior acurácia no benchmark, ver docs/ia/AVALIACAO.md)
 ollama pull llama3.2:3b          # (opcional) modelo menor e mais rápido: defina OLLAMA_MODEL=llama3.2:3b
 ollama pull nomic-embed-text     # embeddings (achados semelhantes)
 ```
@@ -349,7 +355,8 @@ docker compose down                       # use "down -v" para apagar também o 
 | `IA_LIMITE_POR_MINUTO` | `10` | Chamadas de IA que geram texto (recomendação, severidade, padrões, importação, perguntas, resumo executivo) por **usuário** e por minuto |
 | `IA_LIMITE_SEMELHANTES_POR_MINUTO` | `30` | Consultas de achados parecidos por usuário e por minuto |
 | `OLLAMA_URL` | `http://localhost:11434` | Endereço do Ollama |
-| `OLLAMA_MODEL` | `qwen2.5:7b` | Modelo de texto (padrão escolhido pelo `npm run ia:avaliar`: maior acurácia no modo híbrido; veja `docs/ia/AVALIACAO.md`) |
+| `OLLAMA_MODEL` | `llama3.1:8b` | Modelo de texto (padrão: o de maior acurácia medida em `npm run ia:avaliar`; veja `docs/ia/AVALIACAO.md`) |
+| `IA_MODO_SEVERIDADE` | `llm` | `llm`: a severidade vem do LLM puro e os achados parecidos aparecem só como apoio (sem influenciar decisão nem confiança). `hibrido`: kNN + LLM com exemplos no prompt e confiança calculada pelo código. Valor inválido impede o servidor de iniciar |
 | `OLLAMA_TIMEOUT_MS` | `120000` | Tempo máximo de espera pela IA |
 | `OLLAMA_KEEP_ALIVE` | `30m` | Quanto tempo o Ollama mantém o modelo na memória após o uso (evita recarregar a cada pedido) |
 | `OLLAMA_NUM_CTX` | `4096` | Janela de contexto (tokens) enviada ao Ollama |

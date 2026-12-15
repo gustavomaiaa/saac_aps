@@ -4,7 +4,7 @@
 Metas e critérios: [docs/SPRINT_VI.md](docs/SPRINT_VI.md) · Arquitetura da IA: [docs/ia/ARQUITETURA_IA.md](docs/ia/ARQUITETURA_IA.md)
 - [x] N — **Auditorias** (negócio): tabela `auditorias`, vínculo de achados, estados e regras de conclusão, indicadores por SQL, relatório e CSV, telas, seed e migração
 - [x] **Trava de IA 100% local** (`OLLAMA_URL` só localhost/127.0.0.1/host.docker.internal; recusa na inicialização e a cada chamada), saída estruturada (JSON Schema), `OLLAMA_KEEP_ALIVE` e `OLLAMA_NUM_CTX`
-- [x] A — **Classificador híbrido de severidade** (kNN + LLM, confiança calculada pelo código, evidências) e **avaliação medida** (`npm run ia:avaliar`, dataset de 48 achados, `docs/ia/AVALIACAO.md`); tela **Qualidade da IA** (admin)
+- [x] A — **Classificador de severidade** (padrão `llm`, achados parecidos como apoio; modo `hibrido` kNN + LLM com confiança calculada pelo código disponível por `IA_MODO_SEVERIDADE`) e **avaliação medida** (`npm run ia:avaliar`, dataset de 48 achados, `docs/ia/AVALIACAO.md`); tela **Qualidade da IA** (admin)
 - [x] B — **Importar relatório** com revisão humana (nada é gravado sem confirmação)
 - [x] C — **Pergunte ao SAAC** (a IA só escolhe ferramentas de uma lista fixa; fontes e consultas visíveis)
 - [x] D — **Resumo executivo** da auditoria (fatos do SQL + narrativa validada)

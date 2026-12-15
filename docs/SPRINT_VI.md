@@ -13,7 +13,7 @@ Modelo de dados: [MODELO_RELACIONAL.md](MODELO_RELACIONAL.md) (`orgaos 1—N aud
 | Item | Entrega | Situação |
 |------|---------|----------|
 | N — Auditorias (negócio, obrigatório) | Telas, API, regras de estado, indicadores, relatório e CSV | Entregue |
-| A — Classificador híbrido de severidade + avaliação (IA, obrigatório) | kNN + LLM, evidências, confiança, benchmark medido, tela Qualidade da IA | Entregue |
+| A — Classificador de severidade + avaliação (IA, obrigatório) | LLM puro (padrão) ou híbrido kNN + LLM por `IA_MODO_SEVERIDADE`, achados parecidos como apoio, benchmark medido, tela Qualidade da IA | Entregue |
 | B — Importar relatório de auditoria (IA, desejável) | Extração com revisão humana | Entregue |
 | C — Pergunte ao SAAC (extra) | Perguntas em linguagem natural com consultas prontas e fontes | Entregue |
 | D — Resumo executivo da auditoria (extra) | Fatos do SQL + narrativa validada | Entregue |
@@ -39,7 +39,7 @@ responsável e estado**, para **acompanhar o andamento, concluir com critério e
 - **F1.CA10** — Excluir (só administrador) desvincula os achados sem excluí-los; órgão com auditoria ativa não pode ser excluído.
 - **F1.CA11** — Migração do banco da Sprint V preserva todos os dados; o seed cria 3 auditorias de demonstração.
 
-## F2 — Classificador híbrido de severidade com avaliação medida (IA)
+## F2 — Classificador de severidade (modo llm ou híbrido) com avaliação medida (IA)
 
 **User story:** Como **auditor**, quero **receber uma severidade sugerida com justificativa, confiança e achados parecidos como
 evidência**, para **decidir mais rápido e com mais consistência, sabendo o quanto confiar na sugestão**.
@@ -47,12 +47,12 @@ evidência**, para **decidir mais rápido e com mais consistência, sabendo o qu
 **Critérios de aceite**
 
 - **F2.CA1** — O LLM (Ollama) sugere a severidade em **saída estruturada** (JSON Schema); valor fora de Crítico/Alto/Médio/Baixo é recusado (502).
-- **F2.CA2** — Um kNN (K=5, por embeddings `nomic-embed-text`) sobre os achados já classificados vota por similaridade; as evidências (achados parecidos) são mostradas com link.
-- **F2.CA3** — **O código** calcula a confiança: LLM e kNN concordam → alta; divergem → baixa com alerta; sem vizinhos/embeddings → média.
+- **F2.CA2** — Os achados já classificados mais parecidos (kNN, K=5, embeddings `nomic-embed-text`) são mostrados com link como **apoio** ("achados parecidos (apoio)").
+- **F2.CA3** — `IA_MODO_SEVERIDADE` (`llm` padrão | `hibrido`): no modo `llm` a severidade vem do LLM puro e os vizinhos não influenciam a decisão nem a confiança; no modo `hibrido` os vizinhos entram no prompt e **o código** calcula a confiança (concordam → alta; divergem → baixa com alerta; sem vizinhos/embeddings → média). Valor inválido impede o servidor de iniciar.
 - **F2.CA4** — Justificativa que cite lei/artigo ou número ausente do texto é omitida (mesmo filtro das demais IAs).
 - **F2.CA5** — O texto digitado e os achados-base vão delimitados como *dado*; tags hostis são removidas.
 - **F2.CA6** — Cada uso é registrado em `ia_uso` (modo, concordância, tempos) sem guardar o texto digitado; limite por usuário; aviso "gerado por IA, revise".
-- **F2.CA7** — **Avaliação medida**: `npm run ia:avaliar` roda *leave-one-out* sobre 48 achados rotulados (kNN, LLM e híbrido) e grava acurácia, matriz de confusão, erro ordinal, saídas inválidas e tempo por modelo; escolhe o modelo padrão (maior acurácia no híbrido; empate pelo menor tempo).
+- **F2.CA7** — **Avaliação medida**: `npm run ia:avaliar` roda *leave-one-out* sobre 48 achados rotulados (kNN, LLM e híbrido) e grava acurácia, matriz de confusão, erro ordinal, saídas inválidas e tempo por modelo; escolhe o modelo padrão (maior acurácia no modo configurado, `llm` por padrão; empate pelo menor tempo).
 - **F2.CA8** — Tela **Qualidade da IA** (administrador): aceitação por tipo, tempos, modelo atual e último benchmark.
 - **F2.CA9** — **Trava 100% local**: `OLLAMA_URL` fora de `localhost`, `127.0.0.1` e `host.docker.internal` impede o servidor de iniciar.
 - **F2.CA10** — Ollama fora do ar ou sem embeddings: o cadastro continua; a IA degrada com mensagem clara.
@@ -103,7 +103,8 @@ Todos os testes usam banco temporário em memória e o **servidor Ollama falso**
 | F1.CA10 | `auditorias`: excluir só admin e desvincula; órgão com auditoria ativa → 409 |
 | F1.CA11 | `auditorias-migracao`, `seed` |
 | F2.CA1, CA3, CA4, CA5, CA6 | `classificador`: validador da saída, híbrido concordante/divergente, confiança calculada pelo código, filtro de lei/número, injeção de prompt, uso registrado sem o texto |
-| F2.CA2 | `classificador`: kNN (ordem, k, desempate), voto ponderado, evidências com link |
+| F2.CA2 | `classificador`: kNN (ordem, k, desempate), voto ponderado, achados parecidos com link |
+| F2.CA3 (modos) | `classificador`: `modoSeveridade` (padrão, caixa, inválido recusado na inicialização), modo `llm` sem exemplos/confiança/alerta, mesmo caso no modo `hibrido`, `avaliacao-ia`: escolha por modo |
 | F2.CA7 | `avaliacao-ia`: dataset (≥ 40, balanceado), métricas, escolha do modelo, relatório Markdown, script `ia:avaliar` |
 | F2.CA8 | `qualidade-ia`: permissão, zeros, taxas por tipo, último benchmark |
 | F2.CA9 | `ia-local`: trava (hosts aceitos/recusados), recusa na inicialização (processo termina com código 1), em tempo de execução, sem redirecionamento, sem endereço externo no código |

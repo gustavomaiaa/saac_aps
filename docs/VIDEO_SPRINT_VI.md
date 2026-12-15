@@ -5,8 +5,8 @@ Limite do professor: 4 a 10 minutos. Tempos abaixo somam cerca de 8 min.
 ## Antes de gravar
 
 - [ ] Parar qualquer backend na porta 3000.
-- [ ] Ollama no ar e **aquecido** (a primeira chamada carrega o modelo e é a lenta): `ollama run qwen2.5:7b "responda ok"` e `ollama run nomic-embed-text "ok"`.
-- [ ] `OLLAMA_MODEL=qwen2.5:7b` (é o padrão do código; se o seu `backend/.env` ainda tiver `llama3.2:3b`, troque).
+- [ ] Ollama no ar e **aquecido** (a primeira chamada carrega o modelo e é a lenta): `ollama run llama3.1:8b "responda ok"` e `ollama run nomic-embed-text "ok"`.
+- [ ] `OLLAMA_MODEL=llama3.1:8b` (é o padrão do código e do `backend/.env` local).
 - [ ] Terminal 1: `cd backend` → `npm run demo` → `npm run demo:start` (usa o `demo.db`; o `saac.db` não é tocado).
 - [ ] Terminal 2: `cd frontend` → `python -m http.server 5500`.
 - [ ] Abrir `http://localhost:5500/login.html` (usuário `admin@saac.demo` / `admin123`).
@@ -47,19 +47,21 @@ Limite do professor: 4 a 10 minutos. Tempos abaixo somam cerca de 8 min.
 
 **Falar:** "`OLLAMA_URL` só pode ser localhost, 127.0.0.1 ou host.docker.internal. Qualquer outro endereço faz o servidor se recusar a iniciar, e a checagem se repete a cada chamada; redirecionamentos são recusados. Tem teste automatizado."
 
-## 4. Classificador híbrido de severidade — 3:30 a 5:00
+## 4. Classificador de severidade e avaliação medida — 3:30 a 5:00
 
 **Mostrar:** `Achados` → **Novo achado** → colar título e descrição → **Sugerir severidade com IA**.
 
-**Falar:** "O modelo sugere a severidade em JSON com esquema. Ao lado, um kNN por embeddings busca os achados já classificados mais parecidos e mostra como **evidência**, com link. **O código** compara os dois: se concordam, confiança alta; se divergem, confiança baixa com alerta. O modelo não decide a confiança."
+**Falar:** "O modelo sugere a severidade em JSON com esquema, validado em código. Ao lado, um kNN por embeddings mostra os achados já classificados mais parecidos, como **apoio**, com link: eles não influenciam a decisão. Existe também um modo híbrido, configurável por `IA_MODO_SEVERIDADE`, em que os vizinhos entram no prompt e o código calcula a confiança."
 
 **Mostrar:** `docs/ia/AVALIACAO.md` (tabela).
 
-**Falar:** "Medi com 48 achados rotulados, leave-one-out, três modelos: llama3.2:3b, llama3.1:8b e qwen2.5:7b. O modelo padrão, qwen2.5:7b, foi escolhido pela maior acurácia no modo híbrido. Também mostro o que não foi bom: o kNN sozinho acerta 22,9%, e o híbrido ficou abaixo do LLM puro. Registrei isso na documentação, com a limitação do dataset e o próximo passo."
+**Falar:** "Medi com 48 achados rotulados, leave-one-out, três modelos: llama3.2:3b, llama3.1:8b e qwen2.5:7b. O melhor resultado foi o llama3.1:8b em LLM puro, com 79,2% de acurácia, e esse é o padrão. O híbrido não superou o LLM puro em nenhum modelo, e o kNN sozinho acerta só 22,9%: embeddings capturam o assunto, não a gravidade. Por isso o padrão é o LLM puro e o kNN ficou como apoio; o código do híbrido foi mantido para reavaliar com dados reais. A limitação do dataset está registrada na documentação."
 
 ## 5. Importar relatório — 5:00 a 6:10
 
 **Mostrar:** `Importar relatório` → escolher a auditoria → colar o texto → **Analisar com IA** → tela de revisão.
+
+**Atenção ao tempo:** a análise leva cerca de 30 s por bloco de ~2.000 caracteres (o relatório de exemplo, com 2 blocos, levou 63 s). Se quiser encurtar no vídeo, grave com `OLLAMA_MODEL=llama3.2:3b` ou corte a espera na edição.
 
 **Falar:** "A IA lê o relatório em blocos e propõe candidatos a achado. Cada um traz o **trecho de origem**; o código confere se o trecho existe literalmente no texto e descarta números ou leis que não estão no relatório. **Nada foi gravado.** Eu reviso, edito, desmarco e só então confirmo; a gravação é uma transação."
 
@@ -79,7 +81,7 @@ Limite do professor: 4 a 10 minutos. Tempos abaixo somam cerca de 8 min.
 
 **Mostrar:** `Qualidade da IA` (admin) → aceitação por tipo, tempos, último benchmark. Depois o terminal: **Enter** no `npm test`.
 
-**Falar:** "Os testes usam banco temporário e um servidor Ollama falso; só o script manual de benchmark usa o modelo real. São 336 testes passando e o CI no GitHub está verde. No GitHub, a sprint tem milestone, uma issue de feature por funcionalidade e issues de tarefa. Obrigado."
+**Falar:** "Os testes usam banco temporário e um servidor Ollama falso; só o script manual de benchmark usa o modelo real. São 340 testes passando e o CI no GitHub está verde. No GitHub, a sprint tem milestone, uma issue de feature por funcionalidade e issues de tarefa. Obrigado."
 
 ---
 
