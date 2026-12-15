@@ -14,7 +14,7 @@ class ErroIA extends Error {
   }
 }
 
-const MODELO_PADRAO = 'llama3.2:3b';
+const MODELO_PADRAO = 'qwen2.5:7b';
 
 // Lê a configuração a cada chamada (permite alterar o .env / testes sem reiniciar o módulo).
 // A trava de IA local é conferida aqui, a cada chamada: uma URL externa nunca chega ao fetch.

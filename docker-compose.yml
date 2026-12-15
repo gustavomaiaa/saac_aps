@@ -11,8 +11,10 @@ services:
       JWT_EXPIRES_IN: 2h
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
       OLLAMA_TIMEOUT_MS: ${OLLAMA_TIMEOUT_MS:-120000}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-4096}
     extra_hosts:
       - "host.docker.internal:host-gateway"   # necessário no Linux; no Docker Desktop já existe
     volumes:

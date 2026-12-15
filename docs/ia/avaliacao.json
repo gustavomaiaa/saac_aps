@@ -1,0 +1,2117 @@
+{
+  "gerado_em": "2026-12-14T19:47:35.475Z",
+  "k": 5,
+  "itens": 48,
+  "por_severidade": {
+    "Crítico": 12,
+    "Alto": 12,
+    "Médio": 12,
+    "Baixo": 12
+  },
+  "knn": {
+    "modo": "knn",
+    "itens": 48,
+    "acertos": 11,
+    "acuracia": 22.9,
+    "erro_ordinal_medio": 1,
+    "tempo_medio_ms": 1400,
+    "saidas_invalidas": 0,
+    "taxa_invalida": 0,
+    "matriz_confusao": {
+      "Crítico": {
+        "Crítico": 1,
+        "Alto": 9,
+        "Médio": 1,
+        "Baixo": 1,
+        "inválida": 0
+      },
+      "Alto": {
+        "Crítico": 9,
+        "Alto": 1,
+        "Médio": 1,
+        "Baixo": 1,
+        "inválida": 0
+      },
+      "Médio": {
+        "Crítico": 4,
+        "Alto": 3,
+        "Médio": 1,
+        "Baixo": 4,
+        "inválida": 0
+      },
+      "Baixo": {
+        "Crítico": 1,
+        "Alto": 1,
+        "Médio": 2,
+        "Baixo": 8,
+        "inválida": 0
+      }
+    },
+    "recall_por_severidade": {
+      "Crítico": 8.3,
+      "Alto": 8.3,
+      "Médio": 8.3,
+      "Baixo": 66.7
+    }
+  },
+  "modelos": {
+    "llama3.2:3b": {
+      "llm": {
+        "modo": "llm",
+        "itens": 48,
+        "acertos": 32,
+        "acuracia": 66.7,
+        "erro_ordinal_medio": 0.354,
+        "tempo_medio_ms": 1376,
+        "saidas_invalidas": 0,
+        "taxa_invalida": 0,
+        "matriz_confusao": {
+          "Crítico": {
+            "Crítico": 9,
+            "Alto": 2,
+            "Médio": 1,
+            "Baixo": 0,
+            "inválida": 0
+          },
+          "Alto": {
+            "Crítico": 0,
+            "Alto": 7,
+            "Médio": 5,
+            "Baixo": 0,
+            "inválida": 0
+          },
+          "Médio": {
+            "Crítico": 0,
+            "Alto": 1,
+            "Médio": 10,
+            "Baixo": 1,
+            "inválida": 0
+          },
+          "Baixo": {
+            "Crítico": 0,
+            "Alto": 0,
+            "Médio": 6,
+            "Baixo": 6,
+            "inválida": 0
+          }
+        },
+        "recall_por_severidade": {
+          "Crítico": 75,
+          "Alto": 58.3,
+          "Médio": 83.3,
+          "Baixo": 50
+        }
+      },
+      "hibrido": {
+        "modo": "hibrido",
+        "itens": 48,
+        "acertos": 27,
+        "acuracia": 56.3,
+        "erro_ordinal_medio": 0.458,
+        "tempo_medio_ms": 3105,
+        "saidas_invalidas": 0,
+        "taxa_invalida": 0,
+        "matriz_confusao": {
+          "Crítico": {
+            "Crítico": 10,
+            "Alto": 1,
+            "Médio": 1,
+            "Baixo": 0,
+            "inválida": 0
+          },
+          "Alto": {
+            "Crítico": 4,
+            "Alto": 0,
+            "Médio": 8,
+            "Baixo": 0,
+            "inválida": 0
+          },
+          "Médio": {
+            "Crítico": 0,
+            "Alto": 0,
+            "Médio": 11,
+            "Baixo": 1,
+            "inválida": 0
+          },
+          "Baixo": {
+            "Crítico": 0,
+            "Alto": 0,
+            "Médio": 6,
+            "Baixo": 6,
+            "inválida": 0
+          }
+        },
+        "recall_por_severidade": {
+          "Crítico": 83.3,
+          "Alto": 0,
+          "Médio": 91.7,
+          "Baixo": 50
+        },
+        "concordancia": {
+          "concordam": 9,
+          "divergem": 39,
+          "taxa_concordancia": 18.8,
+          "acuracia_quando_concordam": 55.6,
+          "acuracia_quando_divergem": 56.4
+        }
+      }
+    },
+    "llama3.1:8b": {
+      "llm": {
+        "modo": "llm",
+        "itens": 48,
+        "acertos": 38,
+        "acuracia": 79.2,
+        "erro_ordinal_medio": 0.208,
+        "tempo_medio_ms": 4102,
+        "saidas_invalidas": 0,
+        "taxa_invalida": 0,
+        "matriz_confusao": {
+          "Crítico": {
+            "Crítico": 10,
+            "Alto": 2,
+            "Médio": 0,
+            "Baixo": 0,
+            "inválida": 0
+          },
+          "Alto": {
+            "Crítico": 0,
+            "Alto": 12,
+            "Médio": 0,
+            "Baixo": 0,
+            "inválida": 0
+          },
+          "Médio": {
+            "Crítico": 0,
+            "Alto": 2,
+            "Médio": 10,
+            "Baixo": 0,
+            "inválida": 0
+          },
+          "Baixo": {
+            "Crítico": 0,
+            "Alto": 0,
+            "Médio": 6,
+            "Baixo": 6,
+            "inválida": 0
+          }
+        },
+        "recall_por_severidade": {
+          "Crítico": 83.3,
+          "Alto": 100,
+          "Médio": 83.3,
+          "Baixo": 50
+        }
+      },
+      "hibrido": {
+        "modo": "hibrido",
+        "itens": 48,
+        "acertos": 31,
+        "acuracia": 64.6,
+        "erro_ordinal_medio": 0.354,
+        "tempo_medio_ms": 5897,
+        "saidas_invalidas": 0,
+        "taxa_invalida": 0,
+        "matriz_confusao": {
+          "Crítico": {
+            "Crítico": 6,
+            "Alto": 6,
+            "Médio": 0,
+            "Baixo": 0,
+            "inválida": 0
+          },
+          "Alto": {
+            "Crítico": 0,
+            "Alto": 9,
+            "Médio": 3,
+            "Baixo": 0,
+            "inválida": 0
+          },
+          "Médio": {
+            "Crítico": 0,
+            "Alto": 0,
+            "Médio": 12,
+            "Baixo": 0,
+            "inválida": 0
+          },
+          "Baixo": {
+            "Crítico": 0,
+            "Alto": 0,
+            "Médio": 8,
+            "Baixo": 4,
+            "inválida": 0
+          }
+        },
+        "recall_por_severidade": {
+          "Crítico": 50,
+          "Alto": 75,
+          "Médio": 100,
+          "Baixo": 33.3
+        },
+        "concordancia": {
+          "concordam": 11,
+          "divergem": 37,
+          "taxa_concordancia": 22.9,
+          "acuracia_quando_concordam": 36.4,
+          "acuracia_quando_divergem": 73
+        }
+      }
+    },
+    "qwen2.5:7b": {
+      "llm": {
+        "modo": "llm",
+        "itens": 48,
+        "acertos": 34,
+        "acuracia": 70.8,
+        "erro_ordinal_medio": 0.313,
+        "tempo_medio_ms": 2790,
+        "saidas_invalidas": 0,
+        "taxa_invalida": 0,
+        "matriz_confusao": {
+          "Crítico": {
+            "Crítico": 11,
+            "Alto": 1,
+            "Médio": 0,
+            "Baixo": 0,
+            "inválida": 0
+          },
+          "Alto": {
+            "Crítico": 3,
+            "Alto": 8,
+            "Médio": 0,
+            "Baixo": 1,
+            "inválida": 0
+          },
+          "Médio": {
+            "Crítico": 0,
+            "Alto": 0,
+            "Médio": 3,
+            "Baixo": 9,
+            "inválida": 0
+          },
+          "Baixo": {
+            "Crítico": 0,
+            "Alto": 0,
+            "Médio": 0,
+            "Baixo": 12,
+            "inválida": 0
+          }
+        },
+        "recall_por_severidade": {
+          "Crítico": 91.7,
+          "Alto": 66.7,
+          "Médio": 25,
+          "Baixo": 100
+        }
+      },
+      "hibrido": {
+        "modo": "hibrido",
+        "itens": 48,
+        "acertos": 33,
+        "acuracia": 68.8,
+        "erro_ordinal_medio": 0.326,
+        "tempo_medio_ms": 4604,
+        "saidas_invalidas": 2,
+        "taxa_invalida": 4.2,
+        "matriz_confusao": {
+          "Crítico": {
+            "Crítico": 9,
+            "Alto": 3,
+            "Médio": 0,
+            "Baixo": 0,
+            "inválida": 0
+          },
+          "Alto": {
+            "Crítico": 1,
+            "Alto": 8,
+            "Médio": 1,
+            "Baixo": 2,
+            "inválida": 0
+          },
+          "Médio": {
+            "Crítico": 0,
+            "Alto": 0,
+            "Médio": 5,
+            "Baixo": 6,
+            "inválida": 1
+          },
+          "Baixo": {
+            "Crítico": 0,
+            "Alto": 0,
+            "Médio": 0,
+            "Baixo": 11,
+            "inválida": 1
+          }
+        },
+        "recall_por_severidade": {
+          "Crítico": 75,
+          "Alto": 66.7,
+          "Médio": 41.7,
+          "Baixo": 91.7
+        },
+        "concordancia": {
+          "concordam": 13,
+          "divergem": 33,
+          "taxa_concordancia": 27.1,
+          "acuracia_quando_concordam": 61.5,
+          "acuracia_quando_divergem": 75.8
+        }
+      }
+    }
+  },
+  "previsoes": {
+    "llama3.2:3b": {
+      "llm": [
+        {
+          "id": 1,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 2,
+          "real": "Crítico",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 3,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 4,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 5,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 6,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 7,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 8,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 9,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 10,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 11,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 12,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 13,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 14,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 15,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 16,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 17,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 18,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 19,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 20,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 21,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 22,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 23,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 24,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 25,
+          "real": "Médio",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 26,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 27,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 28,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 29,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 30,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 31,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 32,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 33,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 34,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 35,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 36,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 37,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 38,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 39,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 40,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 41,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 42,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 43,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 44,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 45,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 46,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 47,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 48,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": null
+        }
+      ],
+      "hibrido": [
+        {
+          "id": 1,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 2,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": "Alto"
+        },
+        {
+          "id": 3,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 4,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 5,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 6,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 7,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Médio"
+        },
+        {
+          "id": 8,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 9,
+          "real": "Crítico",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 10,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 11,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Baixo"
+        },
+        {
+          "id": 12,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 13,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": "Alto"
+        },
+        {
+          "id": 14,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 15,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 16,
+          "real": "Alto",
+          "previsto": "Crítico",
+          "knn": "Médio"
+        },
+        {
+          "id": 17,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 18,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 19,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 20,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 21,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 22,
+          "real": "Alto",
+          "previsto": "Crítico",
+          "knn": "Crítico"
+        },
+        {
+          "id": 23,
+          "real": "Alto",
+          "previsto": "Crítico",
+          "knn": "Crítico"
+        },
+        {
+          "id": 24,
+          "real": "Alto",
+          "previsto": "Crítico",
+          "knn": "Baixo"
+        },
+        {
+          "id": 25,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Alto"
+        },
+        {
+          "id": 26,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 27,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 28,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 29,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": "Alto"
+        },
+        {
+          "id": 30,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 31,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Médio"
+        },
+        {
+          "id": 32,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 33,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 34,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Alto"
+        },
+        {
+          "id": 35,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 36,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 37,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 38,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Médio"
+        },
+        {
+          "id": 39,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 40,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Médio"
+        },
+        {
+          "id": 41,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 42,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 43,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 44,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 45,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 46,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Alto"
+        },
+        {
+          "id": 47,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 48,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        }
+      ]
+    },
+    "llama3.1:8b": {
+      "llm": [
+        {
+          "id": 1,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 2,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 3,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 4,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 5,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 6,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 7,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 8,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 9,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 10,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 11,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 12,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 13,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 14,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 15,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 16,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 17,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 18,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 19,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 20,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 21,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 22,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 23,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 24,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 25,
+          "real": "Médio",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 26,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 27,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 28,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 29,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 30,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 31,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 32,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 33,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 34,
+          "real": "Médio",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 35,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 36,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 37,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 38,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 39,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 40,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 41,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 42,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 43,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 44,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 45,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 46,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 47,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 48,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": null
+        }
+      ],
+      "hibrido": [
+        {
+          "id": 1,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 2,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": "Alto"
+        },
+        {
+          "id": 3,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 4,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 5,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": "Alto"
+        },
+        {
+          "id": 6,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 7,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Médio"
+        },
+        {
+          "id": 8,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": "Alto"
+        },
+        {
+          "id": 9,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 10,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": "Alto"
+        },
+        {
+          "id": 11,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Baixo"
+        },
+        {
+          "id": 12,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": "Alto"
+        },
+        {
+          "id": 13,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Alto"
+        },
+        {
+          "id": 14,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 15,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 16,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Médio"
+        },
+        {
+          "id": 17,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 18,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 19,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 20,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 21,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 22,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 23,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 24,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Baixo"
+        },
+        {
+          "id": 25,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Alto"
+        },
+        {
+          "id": 26,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 27,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 28,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 29,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Alto"
+        },
+        {
+          "id": 30,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 31,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Médio"
+        },
+        {
+          "id": 32,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 33,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 34,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Alto"
+        },
+        {
+          "id": 35,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 36,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 37,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 38,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Médio"
+        },
+        {
+          "id": 39,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 40,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Médio"
+        },
+        {
+          "id": 41,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 42,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 43,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 44,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 45,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        },
+        {
+          "id": 46,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Alto"
+        },
+        {
+          "id": 47,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Crítico"
+        },
+        {
+          "id": 48,
+          "real": "Baixo",
+          "previsto": "Médio",
+          "knn": "Baixo"
+        }
+      ]
+    },
+    "qwen2.5:7b": {
+      "llm": [
+        {
+          "id": 1,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 2,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 3,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 4,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 5,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 6,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 7,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 8,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 9,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 10,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 11,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 12,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 13,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 14,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 15,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 16,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 17,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 18,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 19,
+          "real": "Alto",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 20,
+          "real": "Alto",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 21,
+          "real": "Alto",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 22,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 23,
+          "real": "Alto",
+          "previsto": "Crítico",
+          "knn": null
+        },
+        {
+          "id": 24,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": null
+        },
+        {
+          "id": 25,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 26,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 27,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 28,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 29,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 30,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 31,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 32,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 33,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 34,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 35,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 36,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": null
+        },
+        {
+          "id": 37,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 38,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 39,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 40,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 41,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 42,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 43,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 44,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 45,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 46,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 47,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        },
+        {
+          "id": 48,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": null
+        }
+      ],
+      "hibrido": [
+        {
+          "id": 1,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 2,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": "Alto"
+        },
+        {
+          "id": 3,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 4,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 5,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": "Alto"
+        },
+        {
+          "id": 6,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 7,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Médio"
+        },
+        {
+          "id": 8,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 9,
+          "real": "Crítico",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 10,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 11,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Baixo"
+        },
+        {
+          "id": 12,
+          "real": "Crítico",
+          "previsto": "Crítico",
+          "knn": "Alto"
+        },
+        {
+          "id": 13,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Alto"
+        },
+        {
+          "id": 14,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 15,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 16,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Médio"
+        },
+        {
+          "id": 17,
+          "real": "Alto",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 18,
+          "real": "Alto",
+          "previsto": "Baixo",
+          "knn": "Crítico"
+        },
+        {
+          "id": 19,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 20,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 21,
+          "real": "Alto",
+          "previsto": "Baixo",
+          "knn": "Crítico"
+        },
+        {
+          "id": 22,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 23,
+          "real": "Alto",
+          "previsto": "Alto",
+          "knn": "Crítico"
+        },
+        {
+          "id": 24,
+          "real": "Alto",
+          "previsto": "Crítico",
+          "knn": "Baixo"
+        },
+        {
+          "id": 25,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": "Alto"
+        },
+        {
+          "id": 26,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 27,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 28,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 29,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": "Alto"
+        },
+        {
+          "id": 30,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 31,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": "Médio"
+        },
+        {
+          "id": 32,
+          "real": "Médio",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 33,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 34,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Alto"
+        },
+        {
+          "id": 35,
+          "real": "Médio",
+          "previsto": null,
+          "knn": "Baixo"
+        },
+        {
+          "id": 36,
+          "real": "Médio",
+          "previsto": "Médio",
+          "knn": "Crítico"
+        },
+        {
+          "id": 37,
+          "real": "Baixo",
+          "previsto": null,
+          "knn": "Baixo"
+        },
+        {
+          "id": 38,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Médio"
+        },
+        {
+          "id": 39,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 40,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Médio"
+        },
+        {
+          "id": 41,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 42,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 43,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 44,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 45,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        },
+        {
+          "id": 46,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Alto"
+        },
+        {
+          "id": 47,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Crítico"
+        },
+        {
+          "id": 48,
+          "real": "Baixo",
+          "previsto": "Baixo",
+          "knn": "Baixo"
+        }
+      ]
+    }
+  },
+  "escolhido": {
+    "modelo": "qwen2.5:7b",
+    "criterio": "maior acurácia no modo híbrido; empate decidido pelo menor tempo médio"
+  },
+  "duracao_s": 69832,
+  "amostra": "dataset completo",
+  "maquina": "13th Gen Intel(R) Core(TM) i5-13420H, 16 GB de RAM, win32"
+}
