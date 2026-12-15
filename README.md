@@ -71,7 +71,7 @@ Stack: Node.js + Express, SQLite nativo (`node:sqlite`), JWT, HTML/CSS/JavaScrip
 flowchart LR
     N["Navegador<br/>(HTML/CSS/JS puro)"] -->|"HTTP + JWT<br/>JSON"| E["API Express<br/>routes → services → db"]
     E -->|"node:sqlite"| S[("SQLite<br/>saac.db")]
-    E -->|"HTTP local<br/>/api/generate"| O["Ollama<br/>llama3.2:3b<br/>(na própria máquina)"]
+    E -->|"HTTP local<br/>/api/generate"| O["Ollama<br/>qwen2.5:7b<br/>(na própria máquina)"]
 ```
 
 Dentro do backend, as responsabilidades ficam em camadas:
@@ -268,13 +268,14 @@ Os testes automatizados **nunca** usam o Ollama real: usam `tests/fake-ollama.js
 ## 7. Como rodar
 
 Requisitos: **Node.js 22.5+** (módulo `node:sqlite`; a partir do **22.13** a busca de achados ignora acentos, veja a seção 13) e, para a IA, o **Ollama**. O CI valida o projeto no **Node 22**
-(`npm ci` + `npm test`, 228 testes), e o desenvolvimento local foi feito no Node 24.
+(`npm ci` + `npm test`, 336 testes), e o desenvolvimento local foi feito no Node 24.
 
 ### 7.1 Ollama (IA local)
 
 ```bash
 # instale em https://ollama.com/download e depois:
-ollama pull llama3.2:3b          # modelo de texto
+ollama pull qwen2.5:7b           # modelo de texto padrão (escolhido pelo benchmark, ver docs/ia/AVALIACAO.md)
+ollama pull llama3.2:3b          # (opcional) modelo menor e mais rápido: defina OLLAMA_MODEL=llama3.2:3b
 ollama pull nomic-embed-text     # embeddings (achados semelhantes)
 ```
 
@@ -348,7 +349,7 @@ docker compose down                       # use "down -v" para apagar também o 
 | `IA_LIMITE_POR_MINUTO` | `10` | Chamadas de IA que geram texto (recomendação, severidade, padrões, importação, perguntas, resumo executivo) por **usuário** e por minuto |
 | `IA_LIMITE_SEMELHANTES_POR_MINUTO` | `30` | Consultas de achados parecidos por usuário e por minuto |
 | `OLLAMA_URL` | `http://localhost:11434` | Endereço do Ollama |
-| `OLLAMA_MODEL` | `llama3.2:3b` | Modelo |
+| `OLLAMA_MODEL` | `qwen2.5:7b` | Modelo de texto (padrão escolhido pelo `npm run ia:avaliar`: maior acurácia no modo híbrido; veja `docs/ia/AVALIACAO.md`) |
 | `OLLAMA_TIMEOUT_MS` | `120000` | Tempo máximo de espera pela IA |
 | `OLLAMA_KEEP_ALIVE` | `30m` | Quanto tempo o Ollama mantém o modelo na memória após o uso (evita recarregar a cada pedido) |
 | `OLLAMA_NUM_CTX` | `4096` | Janela de contexto (tokens) enviada ao Ollama |

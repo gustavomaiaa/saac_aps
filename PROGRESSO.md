@@ -1,5 +1,16 @@
 # PROGRESSO — SAAC
 
+## Sprint VI — Funcionalidade de IA (branch `feat/sprint-vi`)
+Metas e critérios: [docs/SPRINT_VI.md](docs/SPRINT_VI.md) · Arquitetura da IA: [docs/ia/ARQUITETURA_IA.md](docs/ia/ARQUITETURA_IA.md)
+- [x] N — **Auditorias** (negócio): tabela `auditorias`, vínculo de achados, estados e regras de conclusão, indicadores por SQL, relatório e CSV, telas, seed e migração
+- [x] **Trava de IA 100% local** (`OLLAMA_URL` só localhost/127.0.0.1/host.docker.internal; recusa na inicialização e a cada chamada), saída estruturada (JSON Schema), `OLLAMA_KEEP_ALIVE` e `OLLAMA_NUM_CTX`
+- [x] A — **Classificador híbrido de severidade** (kNN + LLM, confiança calculada pelo código, evidências) e **avaliação medida** (`npm run ia:avaliar`, dataset de 48 achados, `docs/ia/AVALIACAO.md`); tela **Qualidade da IA** (admin)
+- [x] B — **Importar relatório** com revisão humana (nada é gravado sem confirmação)
+- [x] C — **Pergunte ao SAAC** (a IA só escolhe ferramentas de uma lista fixa; fontes e consultas visíveis)
+- [x] D — **Resumo executivo** da auditoria (fatos do SQL + narrativa validada)
+- [x] Testes: novos arquivos `auditorias`, `auditorias-migracao`, `ia-local`, `classificador`, `avaliacao-ia`, `qualidade-ia`, `importacao`, `perguntas`, `relatorio-executivo` (todos com Ollama falso); verificação no navegador em `scripts/verificacao-sprint6.js` (prints `docs/prints/sprint6-*.png`)
+- [ ] Entrega: milestone e issues no GitHub, vídeo (4 a 10 min) gravado pelo autor — ver [docs/ENTREGA_SPRINT_VI.md](docs/ENTREGA_SPRINT_VI.md) e [docs/VIDEO_SPRINT_VI.md](docs/VIDEO_SPRINT_VI.md)
+
 ## Sprint V (concluída)
 - [x] Etapas 1–9: dashboard, filtros/paginação, exclusão lógica, IA local, Memento, CSV/relatório, permissões, testes/seed, polimento
 - [x] Correção da análise de padrões (fatos calculados em JS + validação da resposta)
