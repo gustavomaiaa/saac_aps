@@ -184,12 +184,8 @@ const criticosSemPlano = (auditoriaId) => db.prepare(
      AND NOT EXISTS (SELECT 1 FROM planos_acao p WHERE p.achado_id = a.id AND p.excluido = 0)`
 ).get(auditoriaId).n;
 
-const totalAchadosAuditoria = (auditoriaId) => db.prepare(
-  `SELECT COUNT(*) AS n FROM achados WHERE auditoria_id = ? AND ${FILTRO_VIVOS}`
-).get(auditoriaId).n;
-
 module.exports = {
-  indicadoresAuditoria, criticosSemPlano, totalAchadosAuditoria,
+  indicadoresAuditoria, criticosSemPlano,
   listarAchados, buscarAchado, filtroAtrasados, planosPendentes, indicesOrgaos, rankingOrgaos, linhaDoTempo,
   indicadoresDashboard,
 };

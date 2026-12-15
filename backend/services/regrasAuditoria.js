@@ -60,11 +60,6 @@ function validarTransicao(de, para, { motivo, perfil, totalAchados = 0, semAchad
   return texto || null;
 }
 
-// O período não pode terminar antes de começar (datas AAAA-MM-DD já validadas)
-function validarPeriodo(inicio, fim) {
-  if (fim < inicio) throw new ErroValidacao('O fim do período não pode ser anterior ao início.');
-}
-
 // Um achado só entra na auditoria do mesmo órgão, e só enquanto ela não estiver encerrada.
 function validarVinculo(auditoria, orgaoDoAchado) {
   if (estaEncerrada(auditoria.status)) {
@@ -75,4 +70,4 @@ function validarVinculo(auditoria, orgaoDoAchado) {
   }
 }
 
-module.exports = { TRANSICOES, FINAIS, DESTINO_REABERTURA, estaEncerrada, transicoesPermitidas, validarTransicao, validarPeriodo, validarVinculo };
+module.exports = { TRANSICOES, FINAIS, DESTINO_REABERTURA, estaEncerrada, transicoesPermitidas, validarTransicao, validarVinculo };
