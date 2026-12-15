@@ -43,7 +43,7 @@ Limite do professor: 4 a 10 minutos. Tempos abaixo somam cerca de 8 min.
 
 ## 3. IA local e trava — 2:40 a 3:30
 
-**Mostrar:** `backend/services/iaLocal.js` e, no terminal, `OLLAMA_URL=http://exemplo.com npm start` (o servidor recusa iniciar).
+**Mostrar:** `backend/services/iaLocal.js` e, no terminal, `$env:OLLAMA_URL="http://exemplo.com"; npm start` (PowerShell; o servidor recusa iniciar).
 
 **Falar:** "`OLLAMA_URL` só pode ser localhost, 127.0.0.1 ou host.docker.internal. Qualquer outro endereço faz o servidor se recusar a iniciar, e a checagem se repete a cada chamada; redirecionamentos são recusados. Tem teste automatizado."
 
