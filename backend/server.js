@@ -30,6 +30,10 @@ const { linhasDeInicio } = require('./services/banner');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Atrás do nginx, req.ip seria o do proxy e os limites por IP valeriam para todos os usuários juntos.
+const saltosDeProxy = Number(process.env.TRUST_PROXY);
+if (Number.isInteger(saltosDeProxy) && saltosDeProxy > 0) app.set('trust proxy', saltosDeProxy);
+
 app.use(helmet());
 
 // CORS_ORIGIN aceita várias origens, separadas por vírgula.

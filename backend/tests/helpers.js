@@ -27,8 +27,8 @@ async function encerrar() {
   await new Promise((resolve) => servidor.close(resolve));
 }
 
-async function req(metodo, caminho, { token, body } = {}) {
-  const headers = { 'Content-Type': 'application/json' };
+async function req(metodo, caminho, { token, body, headers: extras = {} } = {}) {
+  const headers = { 'Content-Type': 'application/json', ...extras };
   if (token) headers.Authorization = `Bearer ${token}`;
   const resposta = await fetch(`${base}${caminho}`, { method: metodo, headers, body: body ? JSON.stringify(body) : undefined });
   // ignoreBOM preserva o BOM do CSV, que os testes verificam.
