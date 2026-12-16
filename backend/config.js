@@ -13,7 +13,7 @@ function validarConfiguracao(env = process.env) {
   const erros = [];
   // A IA é local: uma OLLAMA_URL externa impede a inicialização.
   try {
-    validarUrlOllama(env.OLLAMA_URL);
+    validarUrlOllama(env.OLLAMA_URL, env);
   } catch (erro) {
     erros.push(erro.message);
   }

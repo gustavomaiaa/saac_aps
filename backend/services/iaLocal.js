@@ -11,9 +11,15 @@ class ErroIALocal extends Error {
   }
 }
 
-function validarUrlOllama(valor) {
+// "ollama" é o nome do serviço na rede do Compose; fora do container poderia ser outra máquina da rede.
+function hostsPermitidos(env) {
+  return env.SAAC_EM_DOCKER === '1' ? [...HOSTS_PERMITIDOS, 'ollama'] : HOSTS_PERMITIDOS;
+}
+
+function validarUrlOllama(valor, env = process.env) {
+  const hosts = hostsPermitidos(env);
   const texto = valor === undefined || valor === null || String(valor).trim() === '' ? URL_PADRAO : String(valor).trim();
-  const ajuda = `A IA do SAAC é 100% local: OLLAMA_URL só pode apontar para ${HOSTS_PERMITIDOS.join(', ')} (ex.: ${URL_PADRAO}).`;
+  const ajuda = `A IA do SAAC é 100% local: OLLAMA_URL só pode apontar para ${hosts.join(', ')} (ex.: ${URL_PADRAO}).`;
   let url;
   try {
     url = new URL(texto);
@@ -26,7 +32,7 @@ function validarUrlOllama(valor) {
   if (url.username || url.password) {
     throw new ErroIALocal(`OLLAMA_URL não pode conter usuário e senha. ${ajuda}`);
   }
-  if (!HOSTS_PERMITIDOS.includes(url.hostname)) {
+  if (!hosts.includes(url.hostname)) {
     throw new ErroIALocal(`OLLAMA_URL aponta para um servidor que não é local ("${url.hostname}"): recusado para que nenhum dado saia da máquina. ${ajuda}`);
   }
   return texto.replace(/\/+$/, '');

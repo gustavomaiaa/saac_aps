@@ -145,3 +145,29 @@ test('código-fonte: só services/ia.js faz chamadas de rede e nenhum endereço 
     }
   }
 });
+
+test('trava: o host "ollama" só é aceito dentro do container (SAAC_EM_DOCKER=1)', () => {
+  const docker = { SAAC_EM_DOCKER: '1' };
+  assert.strictEqual(validarUrlOllama('http://ollama:11434', docker), 'http://ollama:11434');
+  assert.strictEqual(validarUrlOllama('http://ollama:11434/', docker), 'http://ollama:11434');
+  for (const env of [{}, { SAAC_EM_DOCKER: '0' }, { SAAC_EM_DOCKER: '' }]) {
+    assert.throws(() => validarUrlOllama('http://ollama:11434', env), /não é local/);
+  }
+});
+
+test('trava: dentro do container, hosts externos e nomes parecidos com "ollama" continuam recusados', () => {
+  const docker = { SAAC_EM_DOCKER: '1' };
+  const ruins = [
+    'http://ollama.com', 'https://ollama.exemplo.com:11434', 'http://ollama.evil.com', 'http://evil-ollama:11434', 'http://ollama2:11434',
+    'http://ollama@evil.com', 'http://user:senha@ollama:11434', 'http://api.openai.com', 'http://192.168.0.10:11434', 'http://172.18.0.3:11434',
+  ];
+  for (const ruim of ruins) {
+    assert.throws(() => validarUrlOllama(ruim, docker), (e) => e instanceof ErroIALocal, ruim);
+  }
+});
+
+test('inicialização: a configuração aceita http://ollama:11434 só com SAAC_EM_DOCKER=1', () => {
+  const base = { JWT_SECRET: 'x'.repeat(40), NODE_ENV: 'test', OLLAMA_URL: 'http://ollama:11434' };
+  assert.doesNotThrow(() => validarConfiguracao({ ...base, SAAC_EM_DOCKER: '1' }));
+  assert.throws(() => validarConfiguracao(base), /não é local/);
+});
