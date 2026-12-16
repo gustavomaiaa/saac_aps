@@ -12,6 +12,7 @@ ${erro.message}
 }
 
 const express = require('express');
+const db = require('./db');
 const cors = require('cors');
 const helmet = require('helmet');
 const authRoutes = require('./routes/auth');
@@ -54,7 +55,15 @@ app.use('/api/ia', iaRoutes);
 app.use('/api', planosRoutes);
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', servico: 'SAAC API', versao: require('./package.json').version });
+  let banco = 'ok';
+  try {
+    db.prepare('SELECT 1 FROM usuarios LIMIT 1').get();
+  } catch (erro) {
+    console.error('Healthcheck: banco indisponível:', erro.message);
+    banco = 'indisponivel';
+  }
+  const ok = banco === 'ok';
+  res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'erro', servico: 'SAAC API', versao: require('./package.json').version, banco });
 });
 
 app.use(rotaNaoEncontrada);
