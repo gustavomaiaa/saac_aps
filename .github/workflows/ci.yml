@@ -23,3 +23,18 @@ jobs:
       - name: Rodar testes (usam servidor Ollama falso)
         working-directory: backend
         run: npm test
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Teste de fumaça do docker compose (sem Ollama)
+        run: bash scripts/docker-smoke.sh
