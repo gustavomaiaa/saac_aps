@@ -116,7 +116,7 @@ docker compose exec backend node seed.js
 powershell -ExecutionPolicy Bypass -File scripts\docker-modelos.ps1
 ```
 
-`docker-modelos.ps1` baixa `llama3.1:8b` e `nomic-embed-text` para o volume `saac-ollama` e confere `/api/ia/status` (faz login com o admin do seed; use `-Email` e `-Senha` para outro usuário).
+`docker-modelos.ps1` baixa `llama3.1:8b` e `nomic-embed-text` para o volume `saac-ollama`, gera os embeddings dos achados já cadastrados e confere `/api/ia/status` (faz login com o admin do seed; use `-Email` e `-Senha` para outro usuário).
 
 Sem os scripts:
 
@@ -124,6 +124,7 @@ Sem os scripts:
 docker compose --env-file .env --env-file docker/ia.env up -d --build --wait
 docker compose --env-file .env --env-file docker/ia.env exec ollama ollama pull llama3.1:8b
 docker compose --env-file .env --env-file docker/ia.env exec ollama ollama pull nomic-embed-text
+docker compose --env-file .env --env-file docker/ia.env exec backend node embeddings.js
 ```
 
 Para voltar ao Ollama do computador: `docker compose up -d --wait` recria o backend com o endereço padrão.
@@ -143,6 +144,35 @@ No Windows, o Docker Desktop roda dentro do WSL2, que por padrão usa só uma pa
 3. Confira com `docker info --format "{{.MemTotal}}"`.
 
 Se a máquina não tem essa memória, use o Ollama do computador ou um modelo menor (`OLLAMA_MODEL=llama3.2:3b` no `.env`).
+
+## Números medidos
+
+Medição de 16/12/2026 num notebook com i5-13420H e 15,7 GB de RAM, Windows 11, Docker Desktop 4.91, WSL2 com o limite padrão (7,6 GiB), IA só em CPU. Servem de ordem de grandeza; os tempos de download dependem da internet.
+
+| Imagem | Download | Em disco |
+|---|---:|---:|
+| `saac-frontend:local` | 26 MB | 91 MB |
+| `saac-backend:local` | 81 MB | 334 MB |
+| `ollama/ollama:latest` (só no profile `ia`) | 3,46 GB | 8,56 GB |
+
+| Etapa | Tempo |
+|---|---:|
+| Primeiro build do backend, com download da imagem base | 60 s |
+| Primeiro build do frontend, com download da imagem base | 12 s |
+| Subir com as imagens prontas, até ficar saudável | 15 a 30 s |
+| Baixar a imagem do Ollama (nesta conexão) | 77 min |
+| Baixar `llama3.1:8b` (nesta conexão) | 25 min |
+| Baixar `nomic-embed-text` (nesta conexão) | 90 s |
+| Primeira sugestão de severidade, incluindo carregar o modelo | 221 s |
+| Sugestões seguintes, com o modelo carregado | 14 a 17 s |
+
+| Container | Memória em uso | Limite |
+|---|---:|---:|
+| frontend | 13 MiB | 128 MiB |
+| backend | 34 MiB | 512 MiB |
+| ollama, com o 8B e os embeddings carregados | 6,2 GiB | os 7,6 GiB do WSL2 |
+
+Com o WSL2 no padrão o 8B coube, mas ocupou cerca de 80% da memória do Docker; por isso a recomendação de 10 a 12 GB.
 
 ## Variáveis
 
