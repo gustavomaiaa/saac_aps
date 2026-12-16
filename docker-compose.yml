@@ -1,15 +1,25 @@
-# Sobe o backend (API em :3000) e o frontend estático (nginx em :8080).
-# O Ollama NÃO roda em container: ele roda no host e é acessado via host.docker.internal.
+# SAAC em containers. Passo a passo em docs/DOCKER.md.
+#   Ollama do computador:  docker compose up -d --build
+#   Ollama em container:   docker compose --env-file .env --env-file docker/ia.env up -d --build
 services:
   backend:
-    build: ./backend
-    ports:
-      - "3000:3000"
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: saac-backend:local
+    init: true
+    restart: unless-stopped
     environment:
-      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET (arquivo .env ao lado do docker-compose.yml)}
-      CODIGO_CONVITE: ${CODIGO_CONVITE:?defina CODIGO_CONVITE (código exigido no cadastro de novos usuários)}
-      JWT_EXPIRES_IN: 2h
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET não definido. Copie .env.docker.example para .env e preencha (veja docs/DOCKER.md)}
+      CODIGO_CONVITE: ${CODIGO_CONVITE:?CODIGO_CONVITE não definido. Copie .env.docker.example para .env e preencha (veja docs/DOCKER.md)}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-2h}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      TRUST_PROXY: "1"
+      SAAC_DB_PATH: /data/${SAAC_DB_ARQUIVO:-saac.db}
+      LOGIN_MAX_TENTATIVAS: ${LOGIN_MAX_TENTATIVAS:-5}
+      CADASTRO_LIMITE_POR_HORA: ${CADASTRO_LIMITE_POR_HORA:-10}
+      IA_LIMITE_POR_MINUTO: ${IA_LIMITE_POR_MINUTO:-10}
+      IA_LIMITE_SEMELHANTES_POR_MINUTO: ${IA_LIMITE_SEMELHANTES_POR_MINUTO:-30}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1:8b}
       IA_MODO_SEVERIDADE: ${IA_MODO_SEVERIDADE:-llm}
@@ -17,20 +27,57 @@ services:
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
       OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-4096}
     extra_hosts:
-      - "host.docker.internal:host-gateway"   # necessário no Linux; no Docker Desktop já existe
+      # No Docker Desktop o nome já existe; no Linux é esta linha que o cria.
+      - "host.docker.internal:host-gateway"
     volumes:
       - saac-dados:/data
-    restart: unless-stopped
+    networks:
+      - saac
+    mem_limit: ${SAAC_MEM_BACKEND:-512m}
+    depends_on:
+      ollama:
+        condition: service_healthy
+        required: false
 
   frontend:
-    image: nginx:alpine
-    ports:
-      - "8080:80"
-    volumes:
-      - ./frontend:/usr/share/nginx/html:ro
-    depends_on:
-      - backend
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: saac-frontend:local
+    init: true
     restart: unless-stopped
+    ports:
+      - "${SAAC_BIND:-127.0.0.1}:${SAAC_PORTA:-8080}:8080"
+    networks:
+      - saac
+    mem_limit: ${SAAC_MEM_FRONTEND:-128m}
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  ollama:
+    image: ollama/ollama:${OLLAMA_IMAGEM_TAG:-latest}
+    profiles: [ia]
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+    ports:
+      - "127.0.0.1:${OLLAMA_PORTA:-11434}:11434"
+    volumes:
+      - saac-ollama:/root/.ollama
+    networks:
+      - saac
+    mem_limit: ${SAAC_MEM_OLLAMA:-10g}
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+networks:
+  saac:
 
 volumes:
   saac-dados:
+  saac-ollama:
