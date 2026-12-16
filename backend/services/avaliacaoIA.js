@@ -1,6 +1,4 @@
-// services/avaliacaoIA.js — avaliação MEDIDA do classificador de severidade (leave-one-out sobre o dataset).
-// Modos: "knn" (só vizinhos), "llm" (só modelo + critérios) e "hibrido" (modelo + vizinhos como exemplos).
-// Não toca no banco: recebe `embed` e `gerar` por parâmetro (o script manual usa o Ollama real; os testes, um falso).
+// `embed` e `gerar` vêm por parâmetro, para os testes usarem um Ollama falso.
 const { SEVERIDADES } = require('./dominio');
 const { textoDoAchado } = require('./vetores');
 const c = require('./classificador');
@@ -9,7 +7,7 @@ const ROTULOS = ['Crítico', 'Alto', 'Médio', 'Baixo'];
 const arredondar = (n, casas = 1) => (n === null || !Number.isFinite(n) ? null : Number(n.toFixed(casas)));
 const media = (lista) => (lista.length ? lista.reduce((a, b) => a + b, 0) / lista.length : null);
 
-// Matriz de confusão: linhas = severidade real, colunas = prevista (+ "inválida" quando a saída do modelo foi rejeitada)
+// Linhas = severidade real, colunas = prevista; saída rejeitada conta como "inválida".
 function matrizVazia() {
   return Object.fromEntries(ROTULOS.map((r) => [r, { ...Object.fromEntries(ROTULOS.map((p) => [p, 0])), 'inválida': 0 }]));
 }
@@ -48,8 +46,7 @@ function resumir(previsoes, rotuloModo) {
   return resumo;
 }
 
-// Modelo escolhido: maior acurácia no modo de severidade configurado (IA_MODO_SEVERIDADE; padrão "llm");
-// empate → menor tempo médio (depois, ordem alfabética)
+// Maior acurácia no modo configurado; empate pelo menor tempo médio e depois por ordem alfabética.
 function escolherModelo(modelos, modo = c.modoSeveridade()) {
   const nomes = Object.keys(modelos).filter((m) => modelos[m][modo]);
   if (!nomes.length) return null;
@@ -58,19 +55,18 @@ function escolherModelo(modelos, modo = c.modoSeveridade()) {
   return { modelo: nomes[0], modo, criterio: `maior acurácia no modo ${modo === 'hibrido' ? 'híbrido' : 'LLM puro'}; empate decidido pelo menor tempo médio` };
 }
 
-// itens: [{ id, titulo, descricao, severidade }]. Devolve o resultado completo (também serializado em avaliacao.json).
+// itens: [{ id, titulo, descricao, severidade }]
 async function avaliar({ itens, modelos, modos = ['knn', 'llm', 'hibrido'], embed, gerar, k = c.K_VIZINHOS, aoProgresso = () => {} }) {
   if (!Array.isArray(itens) || itens.length < 2) throw new Error('O dataset precisa de pelo menos 2 itens.');
   const inicio = Date.now();
 
-  // 1) embeddings uma vez só (não dependem do modelo generativo)
+  // Os embeddings não dependem do modelo generativo, então são gerados uma vez.
   const corpus = [];
   for (const [i, item] of itens.entries()) {
     const e = await embed(textoDoAchado(item.titulo, item.descricao));
     corpus.push({ ...item, vetor: e.vetor, embedding_ms: e.tempo_ms });
     aoProgresso({ fase: 'embedding', atual: i + 1, total: itens.length });
   }
-  // 2) vizinhos leave-one-out e voto ponderado
   const vizinhosDe = new Map(corpus.map((item) => [item.id, c.vizinhosMaisProximos(item.vetor, corpus, { k, excluirId: item.id })]));
   const votoDe = new Map(corpus.map((item) => [item.id, c.votoPonderado(vizinhosDe.get(item.id))]));
 
@@ -87,7 +83,6 @@ async function avaliar({ itens, modelos, modos = ['knn', 'llm', 'hibrido'], embe
     })), 'knn');
   }
 
-  // 3) modos com LLM, por modelo
   for (const modelo of modelos) {
     resultado.modelos[modelo] = {};
     resultado.previsoes[modelo] = {};
@@ -105,7 +100,7 @@ async function avaliar({ itens, modelos, modos = ['knn', 'llm', 'hibrido'], embe
           const saida = c.interpretarSaida(r.texto, `${item.titulo} ${item.descricao}`);
           previsto = saida ? saida.severidade : null;
         } catch (erro) {
-          previsto = null; // falha do modelo conta como saída inválida (não derruba a avaliação inteira)
+          previsto = null; // Falha do modelo conta como saída inválida, sem interromper a avaliação.
         }
         previsoes.push({
           id: item.id, real: item.severidade, previsto, knn: modo === 'hibrido' && voto ? voto.severidade : null,
@@ -122,7 +117,6 @@ async function avaliar({ itens, modelos, modos = ['knn', 'llm', 'hibrido'], embe
   return resultado;
 }
 
-// --- Relatório em Markdown (docs/ia/AVALIACAO.md) ---
 const pct = (n) => (n === null || n === undefined ? '—' : `${String(n).replace('.', ',')}%`);
 const dec = (n) => (n === null || n === undefined ? '—' : String(n).replace('.', ','));
 const seg = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;

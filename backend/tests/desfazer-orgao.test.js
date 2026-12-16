@@ -1,4 +1,3 @@
-// Auditoria final (B1 e B7): o desfazer não pode devolver o achado a um órgão removido (lógica ou fisicamente).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const h = require('./helpers');
@@ -7,7 +6,7 @@ let token;
 before(async () => { await h.iniciar(); ({ token } = await h.novoUsuario('Admin Desfazer')); });
 after(() => h.encerrar());
 
-// Cria um achado no órgão `de` e o move para o órgão `para` (gera o snapshot que o desfazer usaria)
+// Cria o achado em `de` e o move para `para`, gerando o snapshot que o desfazer usaria.
 async function achadoMovido(de, para, extra = {}) {
   const a = await h.novoAchado(token, de.id, extra);
   const r = await h.req('PUT', `/achados/${a.id}`, { token, body: {
@@ -43,7 +42,7 @@ test('exclusão LÓGICA do órgão anterior: desfazer responde 409 claro e não 
   assert.match(r.corpo.erro, /removido/i);
   assert.strictEqual(h.db.prepare('SELECT orgao_id FROM achados WHERE id = ?').get(a.id).orgao_id, b1.id, 'achado continua no órgão atual');
   assert.strictEqual(historico(a.id), antes, 'o snapshot não é consumido pela tentativa recusada');
-  // o índice de conformidade e as listas continuam coerentes: o achado só conta para B
+  // O achado só conta para B.
   const rank = (await h.req('GET', '/orgaos/ranking', { token })).corpo.ranking;
   assert.ok(!rank.some((o) => o.id === a1.id), 'órgão removido fora do ranking');
   assert.strictEqual(rank.find((o) => o.id === b1.id).total_achados, 1);

@@ -1,6 +1,5 @@
-// services/iaLocal.js — trava de "IA 100% local": o SAAC só fala com um Ollama que roda na própria máquina
-// (ou no host, a partir de um container). Qualquer outro endereço em OLLAMA_URL é recusado — na inicialização
-// do servidor (config.js) e novamente em cada chamada (services/ia.js), para que nenhum dado saia da máquina.
+// Só aceita um Ollama local, para nenhum dado sair da máquina.
+// A URL é conferida na inicialização (config.js) e de novo em cada chamada (ia.js).
 
 const HOSTS_PERMITIDOS = ['localhost', '127.0.0.1', 'host.docker.internal'];
 const URL_PADRAO = 'http://localhost:11434';
@@ -12,7 +11,6 @@ class ErroIALocal extends Error {
   }
 }
 
-// Devolve a URL normalizada (sem barra final) ou lança ErroIALocal com uma mensagem clara.
 function validarUrlOllama(valor) {
   const texto = valor === undefined || valor === null || String(valor).trim() === '' ? URL_PADRAO : String(valor).trim();
   const ajuda = `A IA do SAAC é 100% local: OLLAMA_URL só pode apontar para ${HOSTS_PERMITIDOS.join(', ')} (ex.: ${URL_PADRAO}).`;

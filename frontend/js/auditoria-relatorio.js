@@ -1,4 +1,3 @@
-// auditoria-relatorio.js — relatório imprimível da auditoria (GET /auditorias/:id/relatorio); só dados do banco
 document.getElementById('menu').innerHTML = montarMenu('auditorias.html');
 const ID = new URLSearchParams(window.location.search).get('id');
 document.getElementById('btn-voltar').href = `auditoria.html?id=${encodeURIComponent(ID || '')}`;
@@ -6,7 +5,7 @@ document.getElementById('btn-imprimir').addEventListener('click', () => window.p
 
 const cartao = (valor, rotulo) => `<div class="card-total"><span>${valor}</span><p>${rotulo}</p></div>`;
 
-// Resumo executivo: fatos do SQL + narrativa curta da IA (validada no servidor). Só roda quando o usuário pede.
+// O resumo com IA só roda quando o usuário pede.
 async function gerarResumo() {
   const botao = document.getElementById('btn-resumo-ia');
   const alerta = document.getElementById('alerta-rel');

@@ -1,6 +1,4 @@
-// Verificação no navegador do fluxo da demonstração da Sprint V (banco temporário, Ollama falso).
-//   PLAYWRIGHT_DIR=<pasta com node_modules/playwright-core> [CHROMIUM_EXE=<chrome>] node scripts/verificacao-sprint5.js
-// Salva os prints em docs/prints/sprint5-*.png e falha se houver erro de JavaScript no console.
+// Uso: PLAYWRIGHT_DIR=<pasta> [CHROMIUM_EXE=<chrome>] node scripts/verificacao-sprint5.js
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -31,7 +29,6 @@ async function main() {
   const fechado = () => p.locator('#overlay-form.aberto').waitFor({ state: 'detached' });
 
   try {
-    // 1. Login
     await p.goto(`${ambiente.front}/login.html`);
     await p.fill('#email', 'admin@saac.demo');
     await p.fill('#senha', 'admin123');
@@ -40,7 +37,6 @@ async function main() {
     await p.locator('#cards-prazos').getByText('Achados atrasados').waitFor();
     await print('login-dashboard');
 
-    // 2. Criar órgão
     await p.goto(`${ambiente.front}/orgaos.html`);
     await p.click('#btn-novo-orgao');
     await p.fill('#orgao-nome', 'Secretaria de Educação');
@@ -49,7 +45,6 @@ async function main() {
     await texto('#tbody-orgaos tr', 'Secretaria de Educação');
     await print('orgao-criado');
 
-    // 3. Criar achado
     const TITULO = 'Merenda sem controle de estoque';
     await p.goto(`${ambiente.front}/achados.html`);
     await p.click('#btn-novo-achado');
@@ -62,7 +57,6 @@ async function main() {
     await texto('#tbody-achados tr', 'No prazo');
     await print('achado-criado-com-prazo-e-risco');
 
-    // 4. Transição inválida: Em aberto → Implementado
     await abrirAchado(TITULO);
     await p.selectOption('#achado-status', 'Implementado');
     await salvarAchado();
@@ -73,7 +67,6 @@ async function main() {
     await salvarAchado();
     await fechado();
 
-    // 5. Criar planos (um com prazo sugerido pela IA)
     await texto('#tbody-achados tr', 'Em análise');
     await linha(TITULO).locator('[data-planos]').click();
     await texto('#lista-planos', 'Nenhum plano');
@@ -93,7 +86,6 @@ async function main() {
     await texto('#resumo-planos', '0 de 2');
     await print('planos-criados');
 
-    // 6. Implementado bloqueado enquanto há plano pendente
     await p.click('#aba-dados');
     await p.selectOption('#achado-status', 'Implementado');
     await salvarAchado();
@@ -102,7 +94,6 @@ async function main() {
     await print('implementado-bloqueado-por-planos');
     await p.selectOption('#achado-status', 'Em análise');
 
-    // 7. Concluir os planos: o sistema sugere mover para Implementado
     await p.click('#aba-planos');
     for (const [indice, feitos] of [[0, '1 de 2'], [1, '2 de 2']]) {
       await p.locator('#lista-planos .cartao-plano').nth(indice).locator('[data-plano-editar]').click();
@@ -114,20 +105,17 @@ async function main() {
     await p.locator('#resumo-planos').scrollIntoViewIfNeeded();
     await print('sugestao-de-implementado');
 
-    // 8. Mover para Implementado
     await p.click('#btn-avancar-status');
     await texto('#alerta-planos', 'movido para "Implementado"');
     await texto('#resumo-planos', 'reabra-o');
     await print('achado-implementado');
 
-    // 9. Desfazer com Memento
     await p.click('#aba-dados');
     await p.click('#btn-desfazer');
     await p.waitForFunction(() => document.getElementById('achado-status').value === 'Em análise');
     await p.locator('#bloco-historico').scrollIntoViewIfNeeded();
     await print('desfazer-memento');
 
-    // 10. Rejeitar sem justificativa é bloqueado; auditoria
     await p.selectOption('#achado-status', 'Rejeitado');
     await salvarAchado();
     await texto('#alerta-form', 'justificativa');
@@ -138,7 +126,6 @@ async function main() {
     await print('auditoria');
     await p.click('#btn-fechar-auditoria');
 
-    // 11. Maior risco primeiro e atrasados
     await p.selectOption('#filtro-ordem', 'risco');
     await p.click('#btn-filtrar');
     await texto('#tbody-achados tr:first-child', 'Licitação sem documentação');
@@ -148,7 +135,6 @@ async function main() {
     await texto('#info-pagina', '2 achado(s)');
     await print('filtro-atrasados');
 
-    // 12. Índice do órgão e ranking
     await p.goto(`${ambiente.front}/orgaos.html`);
     await p.selectOption('#ordem-orgaos', 'ranking');
     await texto('#tbody-orgaos tr:last-child', 'Alto risco');
@@ -158,13 +144,11 @@ async function main() {
     await texto('#linha-tempo', 'Criou');
     await print('detalhe-do-orgao');
 
-    // 13. Dashboard
     await p.goto(`${ambiente.front}/dashboard.html`);
     await texto('#cards-prazos', 'Planos vencidos');
     await p.locator('#grafico-meses .grafico-mes').first().waitFor();
     await print('dashboard-indicadores');
 
-    // 14. Relatório
     await p.goto(`${ambiente.front}/relatorio.html`);
     await texto('#rel-resumo', 'Achados atrasados');
     assert.ok(await p.locator('#rel-achados tr').count() >= 13);

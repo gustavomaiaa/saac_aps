@@ -1,5 +1,4 @@
-// embeddings.js — gera os embeddings dos achados existentes (npm run embeddings [-- --todos])
-// Requer o Ollama em execução e o modelo de embeddings (ollama pull nomic-embed-text).
+// Requer o Ollama em execução com o modelo nomic-embed-text.
 require('dotenv').config();
 const semelhantes = require('./services/semelhantes');
 

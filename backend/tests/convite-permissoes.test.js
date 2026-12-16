@@ -1,4 +1,3 @@
-// Segredo JWT, cadastro por convite e órgãos restritos ao admin (401/403)
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -17,7 +16,6 @@ before(async () => {
 });
 after(() => h.encerrar());
 
-// ---------------- Segredo JWT ----------------
 test('config: segredo de exemplo, com "troque" ou curto é recusado fora de NODE_ENV=test', () => {
   for (const segredo of [...SEGREDOS_DE_EXEMPLO, 'troque-por-um-segredo-bem-longo-e-aleatorio-123456', 'curto', 'a'.repeat(31)]) {
     assert.throws(() => validarConfiguracao({ JWT_SECRET: segredo, NODE_ENV: 'production' }), /JWT_SECRET/, segredo);
@@ -48,7 +46,6 @@ test('docker-compose exige JWT_SECRET e CODIGO_CONVITE (sem valor padrão) e o R
   assert.match(exemplo, /^CODIGO_CONVITE=$/m);
 });
 
-// ---------------- Cadastro por convite ----------------
 const corpoCadastro = (extra = {}) => ({ nome: 'Pessoa Convidada', email: `conv${Math.random().toString(36).slice(2, 8)}@teste.com`, senha: '123456', area: 'Saúde', ...extra });
 
 test('cadastro: sem código → 400; código errado → 403; código correto → 201 (auditor)', async () => {
@@ -92,7 +89,7 @@ test('cadastro fica desativado (403) se CODIGO_CONVITE não estiver configurado'
 test('login não exige convite: usuário já cadastrado e o admin do seed continuam entrando', async () => {
   const r = await h.req('POST', '/auth/login', { body: { email: 'u2@teste.com', senha: '123456' } });
   assert.strictEqual(r.status, 200);
-  // admin do seed (hash bcrypt de admin123, perfil admin) — autenticação independente do convite
+  // Admin do seed: a autenticação não depende do convite.
   const { spawnSync: sp } = require('node:child_process');
   const os = require('node:os');
   const arquivo = path.join(os.tmpdir(), `saac_conv_${process.pid}.db`);
@@ -110,7 +107,6 @@ test('login não exige convite: usuário já cadastrado e o admin do seed contin
   }
 });
 
-// ---------------- Órgãos: somente admin altera ----------------
 test('órgãos: sem token → 401 em todas as rotas', async () => {
   for (const [m, p, body] of [['GET', '/orgaos'], ['POST', '/orgaos', { nome: 'Xxx', tipo: 'Autarquia' }], ['GET', `/orgaos/${orgao.id}`],
     ['PUT', `/orgaos/${orgao.id}`, { nome: 'Xxx', tipo: 'Autarquia' }], ['DELETE', `/orgaos/${orgao.id}`]]) {

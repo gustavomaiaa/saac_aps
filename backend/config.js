@@ -1,7 +1,4 @@
-// config.js — verificação das variáveis de ambiente obrigatórias na inicialização.
-// O servidor se recusa a subir sem um JWT_SECRET forte (e recusa os segredos de exemplo publicados no repositório).
-
-// Segredos de exemplo que já foram publicados (README, .env.example antigo, docker-compose antigo)
+// Segredos de exemplo já publicados no repositório, portanto inseguros.
 const SEGREDOS_DE_EXEMPLO = [
   'saac_sprint3_super_secreto_troque_em_producao',
   'troque_este_segredo_em_producao',
@@ -14,7 +11,7 @@ const COMANDO_GERAR = 'node -e "console.log(require(\'crypto\').randomBytes(32).
 
 function validarConfiguracao(env = process.env) {
   const erros = [];
-  // Sprint VI: a IA é 100% local; OLLAMA_URL precisa apontar para a própria máquina
+  // A IA é local: uma OLLAMA_URL externa impede a inicialização.
   try {
     validarUrlOllama(env.OLLAMA_URL);
   } catch (erro) {
@@ -29,7 +26,7 @@ function validarConfiguracao(env = process.env) {
   if (typeof segredo !== 'string' || segredo.trim() === '') {
     erros.push(`JWT_SECRET não está definido. Defina um segredo forte no arquivo .env (gere um com: ${COMANDO_GERAR}).`);
   } else if (env.NODE_ENV !== 'test') {
-    // Fora do ambiente de testes: recusa o segredo de exemplo e segredos curtos
+    // Fora dos testes, recusa o segredo de exemplo e segredos curtos.
     if (SEGREDOS_DE_EXEMPLO.includes(segredo.trim()) || /troque/i.test(segredo)) {
       erros.push(`JWT_SECRET é um valor de exemplo público (qualquer pessoa poderia forjar tokens). Gere um segredo próprio: ${COMANDO_GERAR}`);
     } else if (segredo.trim().length < TAMANHO_MINIMO_SEGREDO) {

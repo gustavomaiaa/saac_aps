@@ -1,15 +1,14 @@
-// achados.js — CRUD de Achados (listar com filtros, criar, editar, excluir)
 let achadoParaExcluir = null;
 let usuarioAtual = usuarioLogado();
 
-// Só o criador do achado ou um administrador pode editar/excluir (o servidor também valida)
+// O servidor também valida.
 function podeModificar(achado) {
   return !!usuarioAtual && (usuarioAtual.perfil === 'admin' || usuarioAtual.id === achado.criado_por_id);
 }
 let cacheOrgaos = [];
 let cacheAuditorias = [];
 
-// Status que ainda aceitam alterações nos planos (o servidor é quem valida as regras)
+// Só para a tela; quem valida as regras é o servidor.
 const STATUS_ABERTOS = ['Em aberto', 'Em análise'];
 let statusOriginal = 'Em aberto'; // status gravado do achado aberto no formulário
 
@@ -33,7 +32,7 @@ function classeBadgeStatus(status) {
 
 const CLASSE_PRAZO = { 'No prazo': 'badge-prazo-ok', 'Vence em até 7 dias': 'badge-prazo-vence', 'Atrasado': 'badge-prazo-atrasado' };
 
-// Etiqueta do prazo: encerrados não têm indicador
+// Achados encerrados não têm indicador de prazo.
 function celulaPrazo(a) {
   const data = a.prazo_limite ? `<div class="detalhe">${esc(formatarDiaIso(a.prazo_limite))}</div>` : '';
   if (!a.situacao_prazo) return `<span class="detalhe">Encerrado</span>${data}`;
@@ -58,7 +57,7 @@ async function carregarOrgaosSelects() {
   });
 }
 
-// Auditorias (Sprint VI): filtro da lista e campo do formulário (só as do órgão escolhido e ainda não encerradas)
+// Só lista auditorias do órgão escolhido e ainda não encerradas.
 async function carregarAuditoriasSelects() {
   const { ok, dados } = await api('/auditorias?limite=100');
   if (!ok) return;
@@ -75,7 +74,7 @@ function montarSelectAuditoria(orgaoId, selecionada) {
   const atualForaDaLista = selecionada && !cacheAuditorias.some((a) => String(a.id) === String(selecionada));
   select.innerHTML = '<option value="">Sem auditoria</option>'
     + aceitas.map((a) => `<option value="${a.id}">${esc(a.titulo)} (${esc(a.status)})</option>`).join('')
-    // nunca desvincular sem querer: se a auditoria atual não veio na lista (limite de 100), mantém uma opção para ela
+    // Se a auditoria atual não veio na lista (limite de 100), mantém a opção para não desvincular sem querer.
     + (atualForaDaLista ? `<option value="${esc(selecionada)}">Auditoria atual (#${esc(selecionada)})</option>` : '');
   select.value = selecionada && select.querySelector(`option[value="${String(selecionada).replace(/"/g, '')}"]`) ? String(selecionada) : '';
 }
@@ -216,7 +215,6 @@ function abrirFormEdicao(id, achados) {
   overlayForm.classList.add('aberto');
 }
 
-// Atualiza o que depende do status gravado: planos editáveis, ajuda de transições e indicadores
 function aplicarSituacao(a) {
   if (a.status !== statusOriginal) document.getElementById('achado-motivo').value = '';
   statusOriginal = a.status;
@@ -236,16 +234,14 @@ function aplicarSituacao(a) {
   }
 }
 
-// O detalhe do servidor traz as transições permitidas e a justificativa atual
 async function atualizarSituacao(id) {
   try {
     const { ok, dados } = await api(`/achados/${id}`);
     if (!ok || String(document.getElementById('achado-id').value) !== String(id)) return;
-    aplicarSituacao(dados.achado); // a versão não é trocada aqui: o conflito de edição precisa continuar detectável
+    aplicarSituacao(dados.achado); // A versão não é trocada aqui, senão o conflito de edição deixa de ser detectado.
   } catch (e) { console.error(e); }
 }
 
-// A justificativa só aparece para rejeitar ou reabrir
 function atualizarCampoMotivo() {
   const novo = document.getElementById('achado-status').value;
   const rejeitando = statusOriginal === 'Em análise' && novo === 'Rejeitado';
@@ -256,7 +252,7 @@ function atualizarCampoMotivo() {
 }
 document.getElementById('achado-status').addEventListener('change', atualizarCampoMotivo);
 
-// Botão da sugestão "todos os planos concluídos": respeita a máquina de estados, um passo por clique
+// Um passo por clique, para respeitar a máquina de estados.
 async function avancarStatus(destino) {
   const id = document.getElementById('achado-id').value;
   const { ok, dados } = await api(`/achados/${id}`);
@@ -273,7 +269,7 @@ async function avancarStatus(destino) {
   return avisoPlanos(`Achado movido para "${destino}".`, 'sucesso');
 }
 
-// Quem não pode modificar o achado apenas consulta os dados e os planos (o servidor também bloqueia)
+// Só esconde a edição; o bloqueio é no servidor.
 function definirSomenteLeitura(somenteLeitura) {
   formAchado.querySelectorAll('input, select, textarea, button').forEach((el) => {
     if (el.id !== 'btn-cancelar-form') el.disabled = somenteLeitura;
@@ -332,7 +328,7 @@ formAchado.addEventListener('submit', async (e) => {
 
   try {
     const metodo = id ? 'PUT' : 'POST';
-    // Na edição envia a versão que o usuário viu: se outra pessoa salvou antes, o servidor responde 409
+    // Se outra pessoa salvou depois desta versão, o servidor responde 409.
     const versao = document.getElementById('achado-versao').value;
     const motivo = document.getElementById('bloco-motivo').style.display === 'block'
       ? document.getElementById('achado-motivo').value.trim() : undefined;
@@ -387,7 +383,6 @@ document.getElementById('btn-confirmar-excluir').addEventListener('click', async
   }
 });
 
-// --- IA local: severidade sugerida ---
 let usoSevAtual = null;
 let severidadeAntesDaIA = '';
 
@@ -422,7 +417,7 @@ document.getElementById('btn-sugerir-sev').addEventListener('click', async () =>
     }
     const campo = document.getElementById('achado-severidade');
     severidadeAntesDaIA = campo.value;
-    campo.value = dados.severidade; // sugestão: o usuário confirma (Aceitar) ou descarta
+    campo.value = dados.severidade;
     usoSevAtual = dados.uso_id;
     document.getElementById('sev-valor').textContent = dados.severidade;
     document.getElementById('sev-justificativa').textContent = dados.justificativa;
@@ -438,10 +433,9 @@ document.getElementById('btn-sugerir-sev').addEventListener('click', async () =>
   }
 });
 
-// Híbrido (Sprint VI): confiança final, alerta de divergência e achados parecidos usados como evidência
 const ROTULO_CONFIANCA = { alta: 'Confiança ALTA (a IA e os achados parecidos concordam)', media: 'Confiança MÉDIA', baixa: 'Confiança BAIXA (a IA e os achados parecidos divergem)' };
 function mostrarEvidenciasSeveridade(dados) {
-  // Modo "llm" (padrão): a severidade vem só do modelo; os achados parecidos são apoio e não geram confiança nem alerta
+  // No modo llm os achados parecidos são apoio e não há confiança nem alerta.
   const modoLlm = dados.modo_configurado === 'llm';
   const conf = document.getElementById('sev-confianca');
   conf.textContent = modoLlm ? 'Sugestão do modelo (sem cálculo de confiança): confira os achados parecidos abaixo como apoio.' : (ROTULO_CONFIANCA[dados.confianca] || '');
@@ -473,7 +467,7 @@ function decidirSeveridade(resultado) {
 document.getElementById('btn-sev-aceitar').addEventListener('click', () => decidirSeveridade('aceita'));
 document.getElementById('btn-sev-descartar').addEventListener('click', () => decidirSeveridade('descartada'));
 
-// --- IA local: achados parecidos (embeddings). Falhas são silenciosas: o formulário segue normal. ---
+// Falhas ao buscar achados parecidos são silenciosas: o formulário segue normal.
 let temporizadorParecidos = null;
 let sequenciaParecidos = 0;
 
@@ -494,7 +488,7 @@ async function buscarParecidos() {
     if (orgaoId) params.set('orgao_id', orgaoId);
     const { ok, status, dados } = await api(`/ia/semelhantes?${params.toString()}`);
     if (minhaVez !== sequenciaParecidos) return; // resposta antiga
-    if (status === 429) { // limite de consultas atingido: avisa com clareza (o formulário continua funcionando)
+    if (status === 429) { // limite de consultas atingido: avisa, e o formulário continua funcionando
       document.getElementById('parecidos-alerta').style.display = 'none';
       document.getElementById('parecidos-lista').innerHTML = `<li>${esc(dados.erro || 'Limite de consultas atingido. Tente novamente em instantes.')}</li>`;
       document.getElementById('parecidos-box').style.display = 'block';
@@ -522,7 +516,6 @@ function agendarParecidos() {
 document.getElementById('achado-orgao').addEventListener('change', agendarParecidos);
 document.getElementById('achado-orgao').addEventListener('change', () => montarSelectAuditoria(document.getElementById('achado-orgao').value, null));
 
-// --- Conflito de edição (409): avisa e oferece recarregar os dados atuais ---
 function preencherFormulario(a) {
   document.getElementById('achado-versao').value = a.versao ?? '';
   document.getElementById('achado-titulo').value = a.titulo;
@@ -556,7 +549,6 @@ function mostrarConflito(dados) {
   alertaForm.appendChild(btn);
 }
 
-// --- Exportação CSV (respeita os filtros atuais) ---
 document.getElementById('btn-exportar').addEventListener('click', async () => {
   const btn = document.getElementById('btn-exportar');
   btn.disabled = true;
@@ -581,7 +573,6 @@ document.getElementById('btn-exportar').addEventListener('click', async () => {
   }
 });
 
-// --- Aba "Histórico de auditoria" (quem fez o quê e quando) ---
 const NOMES_ACAO = { criar: 'Criou o achado', editar: 'Editou o achado', excluir: 'Excluiu o achado', restaurar: 'Desfez a última edição' };
 const NOMES_CAMPO = {
   titulo: 'Título', descricao: 'Descrição', severidade: 'Severidade', status: 'Status', orgao_id: 'Órgão (id)', recomendacao: 'Recomendação',
@@ -597,7 +588,6 @@ function mostrarAba(aba) {
   ABAS.forEach((nome) => document.getElementById(`aba-${nome}`).classList.toggle('ativa', nome === aba));
 }
 
-// Mostra a aba e carrega o conteúdo dela
 function abrirAba(aba) {
   mostrarAba(aba);
   if (aba === 'planos') carregarPlanos();
@@ -632,7 +622,6 @@ document.getElementById('btn-ia-plano').addEventListener('click', () => {
   abrirPlanoComTexto(texto);
 });
 
-// --- Histórico de edições e desfazer (Memento) ---
 async function carregarHistorico(id) {
   const lista = document.getElementById('lista-historico');
   const btnDesfazer = document.getElementById('btn-desfazer');
@@ -676,7 +665,6 @@ document.getElementById('btn-desfazer').addEventListener('click', async () => {
   }
 });
 
-// --- IA local: recomendação automática ---
 let usoIaAtual = null;       // id do registro em ia_uso da sugestão exibida
 let textoAntesDaIA = '';     // texto anterior do campo, restaurado ao descartar
 
@@ -724,7 +712,7 @@ document.getElementById('btn-gerar-ia').addEventListener('click', async () => {
       return;
     }
     if (dados.substituida) {
-      // O servidor barrou a saída (lei/artigo/número inventado): nada é colocado no campo, só o aviso
+      // Se o servidor barrou a saída (lei, artigo ou número inventado), o campo não é preenchido.
       erroIA.style.display = 'block';
       erroIA.textContent = dados.recomendacao;
       usoIaAtual = null;
@@ -769,7 +757,6 @@ document.getElementById('btn-ia-descartar').addEventListener('click', () => deci
 
 document.getElementById('menu').innerHTML = montarMenu('achados.html');
 obterToken();
-// Atualiza os dados do usuário (perfil) a partir do servidor antes de montar a lista
 api('/auth/verify')
   .then(({ ok, dados }) => {
     if (ok && dados.usuario) {
@@ -781,7 +768,7 @@ api('/auth/verify')
   .then(carregarOrgaosSelects)
   .then(carregarAuditoriasSelects)
   .then(() => {
-    // Links do dashboard e do órgão chegam com os filtros na URL
+    // O dashboard e a página do órgão enviam os filtros pela URL.
     const url = new URLSearchParams(window.location.search);
     if (url.get('atrasados') === '1') document.getElementById('filtro-atrasados').checked = true;
     if (url.get('orgao_id')) document.getElementById('filtro-orgao').value = url.get('orgao_id');
@@ -789,7 +776,6 @@ api('/auth/verify')
     return carregarAchados();
   })
   .then(async () => {
-    // Link de "achados parecidos": achados.html?achado=ID abre o achado
     const id = new URLSearchParams(window.location.search).get('achado');
     if (!id) return;
     const { ok, dados } = await api('/achados/' + encodeURIComponent(id));

@@ -1,9 +1,5 @@
-// avaliar-ia.js — benchmark MANUAL do classificador de severidade com o Ollama REAL (npm run ia:avaliar).
-// Nunca é executado pelos testes (que usam um servidor Ollama falso).
-//   npm run ia:avaliar                                  → modelo de OLLAMA_MODEL, modos knn, llm e hibrido
-//   npm run ia:avaliar -- --modelos llama3.2:3b,llama3.1:8b,qwen2.5:7b
-//   npm run ia:avaliar -- --modos hibrido --limite 12   → teste rápido com 12 itens (3 por severidade)
-// Grava docs/ia/AVALIACAO.md e docs/ia/avaliacao.json (a tela "Qualidade da IA" mostra o último resultado).
+// Benchmark manual contra o Ollama real; grava docs/ia/AVALIACAO.md e docs/ia/avaliacao.json.
+// Opções: --modelos a,b  --modos knn,llm,hibrido  --limite N
 require('dotenv').config();
 const fs = require('node:fs');
 const os = require('node:os');

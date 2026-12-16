@@ -1,9 +1,5 @@
-// middleware/limiteLogin.js — bloqueio de login por IP + e-mail (em memória, sem dependência extra).
-// Conta apenas tentativas FALHAS:
-//  - por IP + e-mail: após LOGIN_MAX_TENTATIVAS (padrão 5) falhas na janela LOGIN_JANELA_MS (padrão 15 min), aquele
-//    e-mail deixa de ser aceito a partir daquele IP (429). Outros e-mails e outros IPs não são afetados.
-//  - por IP (proteção contra tentar muitos e-mails): LOGIN_MAX_TENTATIVAS_IP (padrão 4 × o limite acima).
-// Um login correto zera o contador daquele IP + e-mail. Entradas expiradas são removidas periodicamente.
+// Só falhas contam. O bloqueio é por IP + e-mail, sem afetar outros e-mails,
+// com um teto por IP contra tentativas em muitos e-mails.
 const { numeroEnv } = require('./limiteTaxa');
 
 const porIpEmail = new Map(); // `${ip}|${email}` -> { falhas, inicio }
@@ -34,7 +30,6 @@ function registroAtual(mapa, chave) {
   return r || null;
 }
 
-// Middleware: bloqueia com 429 quando o IP+e-mail (ou o IP) excedeu as falhas
 function limitarLogin(req, res, next) {
   const a = registroAtual(porIpEmail, chaveIpEmail(req));
   const b = registroAtual(porIp, req.ip);

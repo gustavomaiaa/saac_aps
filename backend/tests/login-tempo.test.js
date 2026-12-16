@@ -1,5 +1,4 @@
-// Auditoria final (B6): o login faz o mesmo trabalho de hash para e-mail inexistente e existente, para o tempo de
-// resposta não revelar quais e-mails estão cadastrados.
+// O tempo de resposta não pode revelar quais e-mails estão cadastrados.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const h = require('./helpers');
@@ -24,7 +23,6 @@ test('e-mail inexistente também executa a comparação de hash (mesmo trabalho 
   const inexistente = await loginComEspiao('ninguem-aqui@teste.com');
   assert.strictEqual(existente.chamadas, 1);
   assert.strictEqual(inexistente.chamadas, 1, 'e-mail inexistente deve gastar o mesmo bcrypt.compare');
-  // a resposta continua idêntica para os dois casos
   assert.strictEqual(existente.r.status, 401);
   assert.strictEqual(inexistente.r.status, 401);
   assert.deepStrictEqual(inexistente.r.corpo, existente.r.corpo);

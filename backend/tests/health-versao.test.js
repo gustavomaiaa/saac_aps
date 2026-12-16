@@ -1,4 +1,3 @@
-// Auditoria final (B8): a versão informada em /api/health é a do package.json (fonte única).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const h = require('./helpers');

@@ -1,6 +1,4 @@
-// demo.js — banco de demonstração separado (demo.db). O seu saac.db nunca é tocado.
-//   npm run demo         recria o demo.db do zero com os dados de demonstração
-//   npm run demo:start   inicia o backend usando o demo.db (cria se ainda não existir)
+// Usa um demo.db separado; o saac.db não é tocado.
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');

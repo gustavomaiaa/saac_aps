@@ -1,4 +1,3 @@
-// qualidade-ia.js — tela "Qualidade da IA" (administrador): GET /ia/qualidade
 document.getElementById('menu').innerHTML = montarMenu('qualidade-ia.html');
 
 const NOME_TIPO = {

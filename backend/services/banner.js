@@ -1,4 +1,3 @@
-// services/banner.js — texto impresso ao iniciar o servidor, com todos os grupos de rotas da API.
 function linhasDeInicio(porta) {
   return [
     '',

@@ -1,4 +1,3 @@
-// Auditoria final (B9): o banner de inicialização lista todos os grupos de rotas da API (inclui planos e ranking).
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { linhasDeInicio } = require('../services/banner');

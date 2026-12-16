@@ -1,4 +1,3 @@
-// auditorias.js — lista de Auditorias com filtros, criação e edição (admin e auditor) e exclusão (só admin)
 let usuarioAtual = usuarioLogado();
 let auditoriaParaExcluir = null;
 let paginaAtual = 1;
@@ -227,7 +226,6 @@ api('/auth/verify')
     return carregarAuditorias();
   })
   .then(async () => {
-    // Link "Editar dados" da página da auditoria: auditorias.html?editar=ID
     const id = new URLSearchParams(window.location.search).get('editar');
     if (!id) return;
     const { ok, dados } = await api(`/auditorias/${encodeURIComponent(id)}`);

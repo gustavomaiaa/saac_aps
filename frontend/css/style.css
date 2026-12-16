@@ -127,7 +127,6 @@ label.campo-label { display: block; font-size: 13px; font-weight: 600; margin: 1
 .modal-confirmacao p { font-size: 14px; color: var(--texto); line-height: 1.5; }
 .modal-confirmacao .aviso { color: var(--vermelho); font-size: 12.5px; margin-top: 6px; }
 
-/* --- Sprint V: dashboard, paginação, utilidades --- */
 a.btn { display: inline-block; text-decoration: none; padding: 9px 16px; border-radius: 8px; font-size: 13.5px; font-weight: 600; }
 a.btn-principal { background: var(--azul-claro); color: #fff; }
 a.btn-principal:hover { background: var(--azul-escuro); }
@@ -158,7 +157,6 @@ a.btn-principal:hover { background: var(--azul-escuro); }
 
 .filtros .campo-busca { flex: 1; min-width: 200px; }
 
-/* --- IA local --- */
 .linha-rotulo { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
 .linha-rotulo label { margin: 0; }
 .ia-box { background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 10px 12px; margin-top: 8px; font-size: 12.5px; }
@@ -177,14 +175,12 @@ a.btn-principal:hover { background: var(--azul-escuro); }
 .estatisticas-ia b { display: block; color: var(--azul-escuro); margin-bottom: 3px; }
 .metricas-ia { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 
-/* --- Histórico (Memento) --- */
 .bloco-historico { margin-top: 14px; border-top: 1px solid #e5e7eb; padding-top: 4px; }
 .lista-historico { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; color: #4b5563; max-height: 110px; overflow-y: auto; }
 .lista-historico li.vazio-hist { list-style: none; margin-left: -18px; color: #9ca3af; }
 
 .sem-permissao { font-size: 12px; color: #9ca3af; font-style: italic; }
 
-/* --- Abas e auditoria --- */
 .abas { display: flex; gap: 4px; border-bottom: 1px solid #e5e7eb; margin: -6px 0 6px; }
 .aba { background: none; border: none; padding: 8px 12px; font-size: 13px; font-weight: 600; color: #6b7280; cursor: pointer; border-bottom: 2px solid transparent; }
 .aba.ativa { color: var(--azul-claro); border-bottom-color: var(--azul-claro); }
@@ -192,12 +188,10 @@ a.btn-principal:hover { background: var(--azul-escuro); }
 .item-auditoria ul { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; color: #4b5563; }
 .data-auditoria { float: right; font-size: 11.5px; color: #9ca3af; }
 
-/* --- Achados parecidos --- */
 .parecidos-box { background: #f0f9ff; border-color: #bae6fd; }
 .parecidos-box ul { margin: 6px 0 0; padding-left: 18px; }
 .parecidos-alerta { background: #fef3c7; color: #92400e; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; font-weight: 600; }
 
-/* --- Análise de padrões: fatos recolhidos e interpretação em destaque --- */
 .lista-fatos { list-style: none; padding-left: 0 !important; }
 .lista-fatos li { margin: 3px 0; }
 .interpretacao-ia { background: #f5f3ff; border: 1px solid #c4b5fd; border-left: 4px solid #7c3aed; border-radius: 8px; padding: 10px 14px; margin-top: 10px; }
@@ -206,7 +200,6 @@ a.btn-principal:hover { background: var(--azul-escuro); }
 .ia-acoes .btn-principal, .ia-acoes .btn-secundario { width: auto; margin-top: 0; padding: 5px 12px; font-size: 12px; }
 .modal-acoes button { margin-top: 0 !important; align-self: center; }
 
-/* --- Planos de ação --- */
 .cartao-plano { border: 1px solid #e5e7eb; border-left: 4px solid var(--azul-claro); border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 13px; }
 .plano-texto { margin: 0 0 6px; white-space: pre-wrap; }
 .plano-meta { margin: 0; color: #4b5563; font-size: 12.5px; }
@@ -215,7 +208,6 @@ a.btn-principal:hover { background: var(--azul-escuro); }
 #form-plano h4 { margin: 14px 0 0; font-size: 14px; color: var(--azul-escuro); }
 @media (max-width: 560px) { .grade-3 { grid-template-columns: 1fr; } }
 
-/* --- Regras de negócio: prazo, risco, progresso e justificativa --- */
 main.conteudo.conteudo-largo { max-width: 1280px; }
 .detalhe { display: block; font-size: 11.5px; color: #6b7280; }
 .ajuda { font-size: 12px; color: #6b7280; margin-top: 4px; }
@@ -235,7 +227,6 @@ main.conteudo.conteudo-largo { max-width: 1280px; }
 .sugestao { background: #ecfdf5; border: 1px solid #86efac; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin: 8px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .linha-prazo-ia { display: flex; justify-content: flex-end; margin-top: 8px; }
 
-/* --- Conformidade dos órgãos --- */
 .badge-risco-baixo { background: #dcfce7; color: #166534; }
 .badge-risco-medio { background: #fef3c7; color: #92400e; }
 .badge-risco-alto { background: #fee2e2; color: #991b1b; }
@@ -243,7 +234,6 @@ a.card-total { text-decoration: none; display: block; color: inherit; }
 .linha-tempo { list-style: none; margin: 0; padding: 0; }
 .linha-tempo li { border-left: 3px solid var(--azul-claro); padding: 4px 0 8px 12px; font-size: 13px; }
 
-/* --- Gráfico: abertos x resolvidos por mês --- */
 .grafico-legenda { display: flex; gap: 16px; font-size: 12.5px; color: #4b5563; margin-bottom: 8px; }
 .grafico-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 .grafico-meses { display: flex; align-items: flex-end; gap: 14px; border-bottom: 1px solid var(--cinza-borda); overflow-x: auto; }
@@ -257,13 +247,11 @@ a.card-total { text-decoration: none; display: block; color: inherit; }
 .serie-resolvidos { background: #ea580c; }
 .grafico-rotulo { font-size: 11.5px; color: #6b7280; padding: 4px 0; }
 
-/* etiqueta de risco dentro de um cartão de total */
 .card-total p span.badge { font-size: 11.5px; }
 .card-total p span.badge-risco-baixo { color: #166534; }
 .card-total p span.badge-risco-medio { color: #92400e; }
 .card-total p span.badge-risco-alto { color: #991b1b; }
 
-/* --- Sprint VI: auditorias --- */
 .badge-aud-planejada { background: #e0e7ff; color: #3730a3; }
 .badge-aud-execucao { background: #fef3c7; color: #92400e; }
 .badge-aud-concluida { background: #dcfce7; color: #166534; }
@@ -279,7 +267,6 @@ a.card-total { text-decoration: none; display: block; color: inherit; }
 .sev-confianca-baixa { color: #991b1b; }
 .trecho-origem { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid #93c5fd; background: #f3f4f6; font-size: 13px; font-style: italic; }
 
-/* --- Pergunte ao SAAC (Sprint VI, item C) --- */
 .chat-sugestoes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .chat-mensagens { min-height: 160px; max-height: 640px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 8px 2px; margin-bottom: 10px; }
 .chat-bolha { max-width: 88%; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; }

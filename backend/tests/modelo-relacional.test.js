@@ -1,5 +1,4 @@
-// O documento docs/MODELO_RELACIONAL.md não pode divergir do banco: diagrama e dicionário são comparados
-// com PRAGMA table_info / foreign_key_list do schema criado pelo db.js.
+// docs/MODELO_RELACIONAL.md é comparado com o schema criado pelo db.js, para não divergir.
 const h = require('./helpers');
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -13,7 +12,6 @@ const tabelasReais = h.db.prepare("SELECT name FROM sqlite_master WHERE type = '
 const colunasReais = (t) => h.db.prepare(`PRAGMA table_info(${t})`).all();
 const fksReais = (t) => h.db.prepare(`PRAGMA foreign_key_list(${t})`).all();
 
-// Blocos "nome { TIPO coluna [PK|FK] }" do erDiagram
 function entidadesDoDiagrama() {
   const diagrama = documento.match(/```mermaid\nerDiagram\n([\s\S]*?)```/)[1];
   const entidades = {};
@@ -26,7 +24,6 @@ function entidadesDoDiagrama() {
   return entidades;
 }
 
-// Seções "### tabela" do dicionário de dados
 function dicionario() {
   const tabelas = {};
   for (const secao of documento.split(/^### /m).slice(1)) {

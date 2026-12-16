@@ -1,5 +1,3 @@
-// Regras de negócio de órgãos, planos de ação, dashboard e prazo sugerido pela IA.
-// Relógio fixado, banco em memória e Ollama sempre falso.
 const h = require('./helpers');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');

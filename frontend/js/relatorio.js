@@ -1,4 +1,3 @@
-// relatorio.js — relatório imprimível: resumo do dashboard, análise de padrões (se já gerada) e tabela de achados
 document.getElementById('menu').innerHTML = montarMenu('relatorio.html');
 document.getElementById('rel-data').textContent = `Gerado em ${formatarDataHora(new Date())} (horário de Fortaleza)`;
 document.getElementById('btn-imprimir').addEventListener('click', () => window.print());
@@ -8,7 +7,7 @@ function listaObj(obj) {
   return itens.length ? itens.map(([k, v]) => `${esc(k)}: ${v}`).join('<br>') : '—';
 }
 
-// Busca todas as páginas de achados (a API limita 100 por página)
+// A API limita 100 achados por página.
 async function buscarTodosAchados() {
   let todos = [];
   let pagina = 1;

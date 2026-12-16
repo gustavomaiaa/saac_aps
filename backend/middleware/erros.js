@@ -1,6 +1,4 @@
-// middleware/erros.js — erros de validação e tratador global de erros (sempre JSON, sem stack trace).
-
-// Erro de entrada do usuário: vira HTTP 400 com a mensagem (em português) para o cliente.
+// Vira HTTP 400; a mensagem é exibida ao cliente.
 class ErroValidacao extends Error {
   constructor(mensagem) {
     super(mensagem);
@@ -9,7 +7,7 @@ class ErroValidacao extends Error {
   }
 }
 
-// Violação de regra de negócio (transição inválida, achado encerrado etc.): HTTP 409 com a mensagem
+// Violação de regra de negócio: vira HTTP 409.
 class ErroRegra extends Error {
   constructor(mensagem) {
     super(mensagem);
@@ -20,8 +18,7 @@ class ErroRegra extends Error {
 
 const erroDoCliente = (erro) => erro instanceof ErroValidacao || erro instanceof ErroRegra;
 
-// Usado nos `catch` das rotas: 400 para erro de validação, 409 para regra de negócio; qualquer outra coisa
-// é erro interno (registrado só no log do servidor) e o cliente recebe uma mensagem genérica.
+// Erro interno vai só para o log; o cliente recebe uma mensagem genérica.
 function tratarErro(res, erro, contexto, mensagemInterna) {
   if (erroDoCliente(erro)) {
     return res.status(erro.status).json({ sucesso: false, erro: erro.message });
@@ -30,15 +27,14 @@ function tratarErro(res, erro, contexto, mensagemInterna) {
   return res.status(500).json({ sucesso: false, erro: mensagemInterna });
 }
 
-// Permite handlers async lançarem erros (ErroValidacao, etc.) para o tratador global
+// Encaminha erros de handlers async ao tratador global.
 const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-// 404 em JSON para rotas inexistentes
 function rotaNaoEncontrada(req, res) {
   res.status(404).json({ sucesso: false, erro: 'Rota não encontrada.' });
 }
 
-// Tratador global (último middleware). Nunca devolve stack trace nem caminhos de arquivo.
+// Não devolve stack trace nem caminhos de arquivo ao cliente.
 // eslint-disable-next-line no-unused-vars
 function tratadorGlobal(erro, req, res, next) {
   if (erroDoCliente(erro)) {

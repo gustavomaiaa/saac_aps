@@ -1,8 +1,7 @@
-// orgaos.js — CRUD de Orgaos (listar, criar, editar, excluir)
 let orgaoParaExcluir = null;
 let usuarioAtual = usuarioLogado();
 
-// Somente administradores criam, editam e excluem órgãos (o servidor também valida)
+// O servidor também valida.
 function ehAdmin() {
   return !!usuarioAtual && usuarioAtual.perfil === 'admin';
 }
@@ -156,7 +155,6 @@ document.getElementById('btn-confirmar-excluir').addEventListener('click', async
 
 document.getElementById('menu').innerHTML = montarMenu('orgaos.html');
 obterToken();
-// Atualiza o perfil a partir do servidor antes de montar a lista (mostra/oculta os botões)
 api('/auth/verify')
   .then(({ ok, dados }) => {
     if (ok && dados.usuario) {

@@ -1,5 +1,3 @@
-// Sprint VI — item C: "Pergunte ao SAAC". O modelo só ESCOLHE ferramentas de uma lista fixa; números vêm do banco;
-// a resposta é validada em código. Tudo contra o Ollama falso.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const h = require('./helpers');
@@ -73,7 +71,6 @@ test('escolha válida: executa a ferramenta no banco, responde com [n] e mostra 
   assert.match(r.corpo.fontes[0].consulta, /SELECT COUNT\(\*\) AS n FROM vw_achados_detalhados WHERE severidade = \?/);
   assert.deepStrictEqual(r.corpo.fontes[0].parametros, ['Crítico']);
   assert.match(r.corpo.aviso, /IA/);
-  // o prompt de resposta traz os fatos e a pergunta delimitada como dado
   assert.match(cenario.promptResposta, /\[1\] Quantidade de achados/);
   assert.match(cenario.promptResposta, /<pergunta>\s*Quantos achados críticos existem\?\s*<\/pergunta>/);
 });
@@ -214,7 +211,6 @@ test('registro em ia_uso: tipo pergunta, modo e ferramentas, sem guardar o texto
   assert.strictEqual((await perguntar('oi')).status, 400);
   assert.strictEqual((await perguntar('x'.repeat(301))).status, 400);
   assert.strictEqual((await h.req('POST', '/ia/perguntar', { token: ana.token, body: {} })).status, 400);
-  // administrador e auditor podem usar
   assert.strictEqual((await perguntar('Quantos achados existem?', admin.token)).status, 200);
 });
 

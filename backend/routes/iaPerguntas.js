@@ -1,5 +1,4 @@
-// routes/iaPerguntas.js — "Pergunte ao SAAC" (Sprint VI, item C): POST /api/ia/perguntar
-// O modelo só escolhe ferramentas de uma lista fixa; os números vêm do banco (SQL no código) e a resposta é validada.
+// O modelo só escolhe ferramentas de uma lista fixa; o SQL fica no código.
 const express = require('express');
 const autenticarToken = require('../middleware/auth');
 const ia = require('../services/ia');
@@ -18,7 +17,7 @@ router.post('/', limitarIAGeracao, asyncHandler(async (req, res) => {
     v.exigir(corpo, ['pergunta'], 'A pergunta é obrigatória.');
     const pergunta = v.texto(corpo.pergunta, 'A pergunta', { min: 5, max: perguntas.MAX_PERGUNTA });
     const r = await perguntas.perguntar({ pergunta, gerar: (p, o) => ia.gerar(p, o) });
-    // O texto da pergunta NÃO é guardado: só o modo, as ferramentas usadas e as métricas
+    // O texto da pergunta não é guardado.
     const usoId = registrarUso({
       usuarioId: req.usuario.id, tipo: 'pergunta', modelo: r.modelo || ia.configuracao().modelo, tempoMs: r.tempo_ms,
       detalhe: { modo: r.modo, ferramentas: r.ferramentas, tentativas: r.tentativas, redigida_pela_ia: Boolean(r.redigida_pela_ia), tempo_ia_ms: r.tempo_ia_ms, caracteres: pergunta.length },

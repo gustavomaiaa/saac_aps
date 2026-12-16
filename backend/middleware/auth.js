@@ -1,10 +1,9 @@
-// middleware/auth.js — valida o token JWT em rotas protegidas
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 
 function autenticarToken(req, res, next) {
   const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1]; // "Bearer <token>"
+  const token = authHeader && authHeader.split(' ')[1];
 
   if (!token) {
     return res.status(401).json({ sucesso: false, erro: 'Token não informado.' });
@@ -12,10 +11,10 @@ function autenticarToken(req, res, next) {
 
   jwt.verify(token, process.env.JWT_SECRET, (err, usuario) => {
     if (err) {
-      // 401: o frontend limpa a sessao e volta para o login
+      // Com 401 o frontend limpa a sessão e volta para o login.
       return res.status(401).json({ sucesso: false, erro: 'Token inválido ou expirado.' });
     }
-    // O perfil vem do banco (e nao do token) para refletir mudancas de perfil e usuarios removidos
+    // O perfil vem do banco, não do token, para refletir mudanças de perfil e usuários removidos.
     const atual = db.prepare('SELECT perfil FROM usuarios WHERE id = ?').get(usuario.id);
     if (!atual) {
       return res.status(401).json({ sucesso: false, erro: 'Usuário do token não existe mais.' });
@@ -25,7 +24,7 @@ function autenticarToken(req, res, next) {
   });
 }
 
-// Restringe a rota ao perfil admin (usar depois de autenticarToken)
+// Usar depois de autenticarToken.
 function exigirAdmin(req, res, next) {
   if (!req.usuario || req.usuario.perfil !== 'admin') {
     return res.status(403).json({ sucesso: false, erro: 'Apenas administradores podem criar, editar ou excluir órgãos.' });

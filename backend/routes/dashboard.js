@@ -1,4 +1,3 @@
-// routes/dashboard.js — numeros agregados para o dashboard (Sprint V)
 const express = require('express');
 const db = require('../db');
 const autenticarToken = require('../middleware/auth');
@@ -10,7 +9,7 @@ router.use(autenticarToken);
 const SEVERIDADES = ['Crítico', 'Alto', 'Médio', 'Baixo'];
 const STATUS = ['Em aberto', 'Em análise', 'Implementado', 'Rejeitado'];
 
-// Monta { chave: contagem } garantindo todas as chaves esperadas (mesmo com zero)
+// Chaves sem registros entram com zero.
 function contagemPor(coluna, chaves) {
   const linhas = db.prepare(
     `SELECT ${coluna} AS chave, COUNT(*) AS total FROM vw_achados_detalhados GROUP BY ${coluna}`

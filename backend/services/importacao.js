@@ -1,6 +1,4 @@
-// services/importacao.js — importação de achados a partir do texto de um relatório de auditoria (Sprint VI, item B).
-// O modelo só EXTRAI candidatos; o código divide o texto, valida cada candidato (esquema, enums, tamanhos, citação literal,
-// números e referências que existem no relatório), remove repetidos e marca possíveis duplicatas. Nada é gravado aqui.
+// O modelo só extrai candidatos; a validação é feita em código e nada é gravado aqui.
 const { SEVERIDADES } = require('./dominio');
 const filtroIA = require('./filtroIA');
 const ia = require('./ia');
@@ -31,12 +29,10 @@ const SCHEMA_IMPORTACAO = {
   required: ['achados'],
 };
 
-// Comparação "normalizada": minúsculas, sem acento, sem pontuação/aspas, espaços colapsados
 function normalizar(texto) {
   return String(texto).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
-// Divide em blocos de até `max` caracteres respeitando parágrafos (e, se um parágrafo for maior, frases)
 function dividirEmBlocos(texto, max = TAMANHO_BLOCO) {
   const paragrafos = String(texto).replace(/\r\n/g, '\n').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   const pedacos = [];
@@ -44,7 +40,7 @@ function dividirEmBlocos(texto, max = TAMANHO_BLOCO) {
     if (p.length <= max) { pedacos.push(p); continue; }
     let atual = '';
     for (const frase of p.split(/(?<=[.!?])\s+/)) {
-      if (frase.length > max) { // frase gigante: corte duro
+      if (frase.length > max) { // frase maior que o bloco: corte por tamanho
         if (atual) { pedacos.push(atual); atual = ''; }
         for (let i = 0; i < frase.length; i += max) pedacos.push(frase.slice(i, i + max));
       } else if ((atual + ' ' + frase).trim().length > max) { pedacos.push(atual); atual = frase; } else atual = `${atual} ${frase}`.trim();
@@ -97,8 +93,7 @@ function lerJson(texto) {
   return obj;
 }
 
-// Valida a saída do modelo para UM bloco contra o texto completo do relatório.
-// Devolve { aceitos: [...], descartados: [{ titulo, motivo }], valido } (valido=false se o JSON for ilegível).
+// valido = false se o JSON do modelo for ilegível.
 function validarCandidatos(textoModelo, textoCompleto) {
   const obj = lerJson(textoModelo);
   const lista = Array.isArray(obj) ? obj : (obj && Array.isArray(obj.achados) ? obj.achados : null);
@@ -127,7 +122,7 @@ function validarCandidatos(textoModelo, textoCompleto) {
   return { aceitos, descartados, valido: true };
 }
 
-// Remove repetidos (mesmo trecho ou títulos muito parecidos), mantendo o primeiro
+// Repetido = mesmo trecho ou título muito parecido; vale o primeiro.
 function removerRepetidos(candidatos) {
   const unicos = [];
   const descartados = [];
@@ -139,8 +134,7 @@ function removerRepetidos(candidatos) {
   return { unicos, descartados };
 }
 
-// Divide, consulta o modelo bloco a bloco e valida. `gerar` e `embed` vêm por parâmetro (testável com Ollama falso).
-// Erros de IA (Ollama fora do ar, timeout) interrompem a importação e propagam como ErroIA.
+// Erros de IA interrompem a importação e propagam como ErroIA.
 async function extrair({ texto, gerar, embed, corpus = [], limiarDuplicidade = 0.9 }) {
   const blocos = dividirEmBlocos(texto);
   if (blocos.length > MAX_BLOCOS) throw new Error(`Relatório dividido em ${blocos.length} blocos (máximo ${MAX_BLOCOS}).`);
@@ -164,7 +158,7 @@ async function extrair({ texto, gerar, embed, corpus = [], limiarDuplicidade = 0
   const { unicos, descartados: repetidos } = removerRepetidos(todos);
   descartados = descartados.concat(repetidos);
 
-  // possíveis duplicatas de achados já cadastrados no mesmo órgão (embeddings); sem embeddings, segue sem a marcação
+  // Sem embeddings, segue sem marcar possíveis duplicatas.
   let duplicatasIndisponiveis = false;
   const candidatos = [];
   for (const [i, c] of unicos.entries()) {

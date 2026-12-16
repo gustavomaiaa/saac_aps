@@ -1,7 +1,5 @@
-// services/perguntas.js — "Pergunte ao SAAC" (Sprint VI, item C): perguntas em linguagem natural sobre os dados do sistema.
-// O modelo NUNCA escreve SQL nem calcula: ele só ESCOLHE até 3 ferramentas de uma lista fixa (com parâmetros validados em
-// código). As ferramentas consultam o banco; a resposta final é escrita a partir dos fatos devolvidos e validada
-// (números e referências [n] precisam existir nos fatos). Se o modelo falhar, um roteador por palavras-chave assume.
+// O modelo não escreve SQL nem calcula: escolhe até 3 ferramentas de uma lista fixa e redige a partir dos fatos.
+// Se ele falhar, um roteador por palavras-chave assume.
 const db = require('../db');
 const { SEVERIDADES, STATUS } = require('./dominio');
 const consultas = require('./consultas');
@@ -25,7 +23,6 @@ const fmt = (n) => String(n).replace('.', ',');
 class ErroFerramenta extends Error {}
 const invalido = (msg) => { throw new ErroFerramenta(msg); };
 
-// --- validação de parâmetros (tudo que o modelo manda é conferido aqui) ---
 const inteiro = (valor, nome, { min = 1, max = 1e9 } = {}) => {
   const n = typeof valor === 'string' && /^\d+$/.test(valor.trim()) ? Number(valor) : valor;
   if (!Number.isInteger(n) || n < min || n > max) invalido(`${nome} deve ser um inteiro entre ${min} e ${max}.`);
@@ -36,7 +33,7 @@ const opcao = (valor, lista, nome) => {
   return valor;
 };
 
-// Resolve um órgão por id ou por nome (comparação sem acento; exige correspondência única)
+// Busca por nome ignora acento e exige correspondência única.
 function resolverOrgao(p) {
   if (!nulo(p.orgao_id)) {
     const id = inteiro(p.orgao_id, 'orgao_id');
@@ -72,8 +69,7 @@ function resolverAuditoria(p) {
   return linha;
 }
 
-// --- ferramentas (whitelist) ---
-// Cada ferramenta: descricao (vai ao prompt), parametros (vai ao prompt), validar(p) → p limpo, executar(p) → { fato, consulta, dados }
+// descricao e parametros vão ao prompt; validar e executar rodam no código.
 const FERRAMENTAS = {
   contarAchados: {
     descricao: 'Conta achados, opcionalmente filtrando por severidade, status, órgão, auditoria ou só os atrasados.',
@@ -228,7 +224,6 @@ const FERRAMENTAS = {
   },
 };
 
-// --- escolha das ferramentas pelo modelo ---
 const SCHEMA_ESCOLHA = {
   type: 'object',
   properties: {
@@ -273,7 +268,6 @@ function promptEscolha(pergunta, erroAnterior) {
   ].join('\n');
 }
 
-// Valida a escolha do modelo: devolve { foraDeEscopo } ou { plano: [{ nome, params }] }; lança ErroFerramenta se for inválida
 function validarEscolha(texto) {
   let obj = null;
   try { obj = JSON.parse(texto); } catch (e) {
@@ -292,7 +286,6 @@ function validarEscolha(texto) {
   return { plano };
 }
 
-// --- roteador de palavras-chave (plano B quando o modelo erra ou está fora do ar) ---
 const PALAVRAS_DO_SISTEMA = ['achado', 'orgao', 'auditoria', 'plano', 'risco', 'severidade', 'prazo', 'conformidade', 'atraso', 'atrasad', 'critic', 'vencid', 'secretaria', 'prefeitura'];
 function roteador(pergunta) {
   const q = normalizarBusca(pergunta);
@@ -317,7 +310,6 @@ function roteador(pergunta) {
   return { plano, temTemaDoSistema: PALAVRAS_DO_SISTEMA.some((p) => q.includes(p)) };
 }
 
-// --- redação da resposta a partir dos fatos ---
 function promptResposta(pergunta, fatos) {
   const d = filtroIA.neutralizarDelimitador;
   return [
@@ -335,7 +327,7 @@ function promptResposta(pergunta, fatos) {
   ].join('\n');
 }
 
-// Aceita a resposta só se: cita pelo menos um [n] existente, não cita [n] inexistente, só tem números dos fatos, sem lei/artigo
+// Exige [n] existente e recusa números fora dos fatos e citações de lei ou artigo.
 function validarResposta(texto, fatos) {
   const t = String(texto).trim();
   if (!t || t.length > 900) return false;
@@ -346,12 +338,10 @@ function validarResposta(texto, fatos) {
 
 const respostaDeterministica = (fatos) => `Com base nos dados do SAAC: ${fatos.map((f) => `${f.fato} [${f.n}]`).join(' ')}`;
 
-// pergunta: texto já validado. gerar: injetado (testável com Ollama falso).
 async function perguntar({ pergunta, gerar }) {
   const inicio = Date.now();
   let tempoIA = 0; let modelo = null; let tentativas = 0; let modo = 'llm'; let plano = null; let foraDeEscopo = false; let erroIA = null; let motivoFalha = null;
 
-  // 1) o modelo escolhe as ferramentas (até 2 tentativas)
   for (let i = 0; i < 2 && !plano && !foraDeEscopo; i += 1) {
     tentativas += 1;
     try {
@@ -365,7 +355,6 @@ async function perguntar({ pergunta, gerar }) {
       motivoFalha = erro.message;
     }
   }
-  // 2) plano B: roteador de palavras-chave
   const rota = roteador(pergunta);
   if (foraDeEscopo && !rota.temTemaDoSistema) return { modo: 'recusa', resposta: MSG_FORA_DE_ESCOPO, fontes: [], ferramentas: [], tentativas, tempo_ms: Date.now() - inicio, tempo_ia_ms: tempoIA, modelo };
   if (!plano) {
@@ -378,7 +367,6 @@ async function perguntar({ pergunta, gerar }) {
     }
   }
 
-  // 3) executa as ferramentas (código) e monta os fatos
   const fatos = [];
   for (const { nome, params } of plano.slice(0, MAX_FERRAMENTAS)) {
     const f = FERRAMENTAS[nome];
@@ -392,7 +380,6 @@ async function perguntar({ pergunta, gerar }) {
     }
   }
 
-  // 4) o modelo redige a resposta a partir dos fatos; validação em código, com texto fixo de reserva
   let resposta = null; let redigidaPelaIA = false;
   if (!erroIA) {
     try {

@@ -1,7 +1,5 @@
-// services/relatorioExecutivo.js — resumo executivo de uma auditoria (Sprint VI, item D).
-// Os FATOS (números, listas) vêm de consultas SQL no código. A IA só redige uma narrativa curta a partir deles; a narrativa
-// passa pela mesma validação do "Pergunte ao SAAC" (cita [n] existentes, nenhum número fora dos fatos, sem lei/artigo).
-// Se a IA falhar, estiver fora do ar ou for reprovada, entra um texto fixo montado em código com os mesmos fatos.
+// Os fatos vêm de SQL e a IA só redige.
+// Se ela falhar ou for reprovada, entra um texto fixo com os mesmos fatos.
 const db = require('../db');
 const consultas = require('./consultas');
 const filtroIA = require('./filtroIA');
@@ -11,7 +9,6 @@ const { ErroIA } = require('./ia');
 const fmt = (n) => String(n).replace('.', ',');
 const dataBr = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
 
-// { auditoria, indicadores, fatos: [{ n, rotulo, fato }] } — tudo calculado por SQL/código
 function montarFatos(auditoriaId) {
   const aud = db.prepare(
     `SELECT a.id, a.titulo, a.escopo, a.status, a.periodo_inicio, a.periodo_fim, a.sem_achados_justificativa, o.nome AS orgao_nome
@@ -53,18 +50,17 @@ function promptNarrativa(fatos) {
   ].join('\n');
 }
 
-// Texto fixo (determinístico) com os mesmos fatos: usado quando a IA falha ou é reprovada
 function narrativaFixa(fatos) {
   return fatos.map((f) => `${f.fato} [${f.n}]`).join(' ');
 }
 
-// gerar: injetado (testável com Ollama falso). Nunca lança por falha da IA: degrada para o texto fixo.
+// Não lança por falha da IA: degrada para o texto fixo.
 async function gerarRelatorio({ auditoriaId, gerar }) {
   const base = montarFatos(auditoriaId);
   if (!base) return null;
   const inicio = Date.now();
   let narrativa = null; let modelo = null; let tempoIA = 0; let motivo = null; let tentativas = 0;
-  // até 2 tentativas: modelos pequenos às vezes esquecem as citações [n] na primeira
+  // Duas tentativas: modelos pequenos às vezes esquecem as citações [n].
   for (let i = 0; i < 2 && narrativa === null && motivo !== 'ia_indisponivel'; i += 1) {
     try {
       const r = await gerar(promptNarrativa(base.fatos), { temperature: i === 0 ? 0.2 : 0.1, num_predict: 350 });

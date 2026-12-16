@@ -1,5 +1,3 @@
-// Sprint VI — item A: classificador híbrido (kNN + LLM): kNN e voto ponderado com vetores conhecidos, prompt, validadores,
-// combinação (concordam/divergem) e a rota com servidor Ollama falso.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const h = require('./helpers');
@@ -8,7 +6,6 @@ const c = require('../services/classificador');
 const criterios = require('../services/criteriosSeveridade');
 const semelhantes = require('../services/semelhantes');
 
-// ---------- funções puras ----------
 const corpus = [
   { id: 1, vetor: [1, 0, 0], severidade: 'Crítico', titulo: 'a', descricao: 'a' },
   { id: 2, vetor: [0.9, 0.1, 0], severidade: 'Crítico', titulo: 'b', descricao: 'b' },
@@ -117,7 +114,6 @@ test('validador da saída: lei, artigo e número inventado na justificativa → 
   assert.strictEqual(c.interpretarSaida('Claro! {"severidade":"Médio","justificativa":"Ok."} fim', base).severidade, 'Médio');
 });
 
-// ---------- rota com Ollama falso ----------
 let token; let ollama; let orgao;
 const esperar = async (condicao, ms = 3000) => {
   const limite = Date.now() + ms;
@@ -134,7 +130,7 @@ before(async () => {
   process.env.OLLAMA_URL = ollama.url;
   process.env.OLLAMA_MODEL = 'llama3.2:3b';
   process.env.OLLAMA_TIMEOUT_MS = '1500';
-  process.env.IA_MODO_SEVERIDADE = 'hibrido'; // os testes desta seção cobrem o modo híbrido; o modo llm (padrão) tem seção própria no fim
+  process.env.IA_MODO_SEVERIDADE = 'hibrido'; // Esta seção cobre o modo híbrido; o modo llm tem seção própria no fim.
   ({ token } = await h.novoUsuario());
   orgao = await h.novoOrgao(token, 'Prefeitura do Teste', 'Prefeitura');
   // base classificada: 3 achados sobre licitação (Crítico) e 2 sobre diárias (Baixo), com embeddings
@@ -170,7 +166,6 @@ test('híbrido: LLM e vizinhos concordam → confiança alta, evidências com li
   assert.deepStrictEqual(r.corpo.evidencias.slice(0, 3).map((e) => e.severidade), ['Crítico', 'Crítico', 'Crítico']);
   assert.ok(r.corpo.evidencias.every((e) => e.id && e.titulo && typeof e.percentual === 'number'));
   assert.strictEqual(r.corpo.confianca_modelo, 'alta');
-  // contrato anterior preservado
   for (const campo of ['justificativa', 'modelo', 'tempo_ms', 'base_utilizada', 'uso_id']) assert.ok(r.corpo[campo] !== undefined, campo);
   const prompt = ultimaGeracao().prompt;
   assert.match(prompt, /<exemplo n="1" severidade="Crítico">/);
@@ -257,7 +252,6 @@ test('o código (não o modelo) calcula concordância: o modelo dizer "alta" nã
   void semelhantes;
 });
 
-// ---------- IA_MODO_SEVERIDADE ----------
 test('modoSeveridade: padrão llm; aceita llm/hibrido em qualquer caixa; valor inválido é recusado (inclusive na inicialização)', () => {
   const { validarConfiguracao } = require('../config');
   assert.strictEqual(c.modoSeveridade({}), 'llm');
@@ -273,7 +267,7 @@ test('modoSeveridade: padrão llm; aceita llm/hibrido em qualquer caixa; valor i
 test('modo llm (padrão): severidade do LLM puro, sem exemplos no prompt; vizinhos só como apoio, sem confiança, alerta nem voto', async () => {
   delete process.env.IA_MODO_SEVERIDADE;
   ollama.modo = 'ok'; ollama.modoEmbed = 'ok';
-  ollama.resposta = resposta('Baixo'); // diverge dos vizinhos (Crítico): no modo llm isso NÃO gera alerta nem muda nada
+  ollama.resposta = resposta('Baixo'); // diverge dos vizinhos (Crítico): no modo llm isso não gera alerta
   try {
     const r = await sev(corpoLicitacao);
     assert.strictEqual(r.status, 200, JSON.stringify(r.corpo));
@@ -289,11 +283,11 @@ test('modo llm (padrão): severidade do LLM puro, sem exemplos no prompt; vizinh
     assert.ok(r.corpo.evidencias.every((e) => e.id && e.titulo && typeof e.percentual === 'number'));
     assert.strictEqual(r.corpo.confianca_modelo, 'alta');
     assert.doesNotMatch(ultimaGeracao().prompt, /<exemplo/);
-    assert.match(ultimaGeracao().prompt, /Valor envolvido/); // os critérios continuam no prompt
+    assert.match(ultimaGeracao().prompt, /Valor envolvido/);
     const d = JSON.parse(h.db.prepare('SELECT detalhe FROM ia_uso WHERE id = ?').get(r.corpo.uso_id).detalhe);
     assert.deepStrictEqual([d.modo, d.modo_configurado, d.concordancia, d.confianca, d.severidade_knn], ['llm', 'llm', null, null, null]);
     assert.ok(d.vizinhos.length >= 3 && d.evidencias_exibidas === d.vizinhos.length);
-    // a mesma pergunta no modo híbrido muda o resultado: com exemplos no prompt e confiança calculada
+    // O mesmo caso no modo híbrido muda o resultado.
     process.env.IA_MODO_SEVERIDADE = 'hibrido';
     const h2 = await sev(corpoLicitacao);
     assert.strictEqual(h2.corpo.modo, 'hibrido');

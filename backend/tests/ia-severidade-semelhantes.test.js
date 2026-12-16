@@ -30,7 +30,6 @@ before(async () => {
 });
 after(async () => { await ollama.fechar(); await h.encerrar(); });
 
-// ---------------- Severidade sugerida ----------------
 const corpoSev = { titulo: 'Pagamentos sem liquidação', descricao: 'Foram pagos 3 contratos antes da liquidação da despesa.' };
 
 test('severidade: resposta válida devolve severidade, justificativa, modelo e tempo; registra uso', async () => {
@@ -108,7 +107,6 @@ test('severidade: validações, autenticação, Ollama fora do ar e modelo ausen
   process.env.OLLAMA_URL = ollama.url;
 });
 
-// ---------------- Cosseno ----------------
 test('cosseno: vetores conhecidos', () => {
   assert.strictEqual(semelhantes.cosseno([1, 0], [1, 0]), 1);
   assert.strictEqual(semelhantes.cosseno([1, 0], [0, 1]), 0);
@@ -120,7 +118,6 @@ test('cosseno: vetores conhecidos', () => {
   assert.strictEqual(semelhantes.cosseno([], []), 0);
 });
 
-// ---------------- Embeddings e achados semelhantes ----------------
 test('embedding é gerado ao criar, substituído ao editar e removido ao excluir', async () => {
   ollama.modoEmbed = 'ok';
   const a = await h.novoAchado(token, orgaoA.id, { titulo: 'Licitação sem documentação', descricao: 'Licitação conduzida sem documentos. Nova licitação idêntica.' });
@@ -161,7 +158,6 @@ test('semelhantes: top 3 ordenados com percentual; abaixo do limiar não aparece
   assert.ok(r.corpo.semelhantes[0].similaridade >= r.corpo.semelhantes[1].similaridade);
   assert.strictEqual(r.corpo.possivel_duplicidade, true);
 
-  // texto de outro assunto: nada parecido
   const outro = await h.req('GET', `/ia/semelhantes?${new URLSearchParams({ titulo: 'Diárias de viagem', descricao: 'Diárias sem comprovação' })}`, { token });
   assert.deepStrictEqual(outro.corpo.semelhantes, []);
   assert.strictEqual(outro.corpo.possivel_duplicidade, false);
@@ -170,14 +166,12 @@ test('semelhantes: top 3 ordenados com percentual; abaixo do limiar não aparece
   const sem = await h.req('GET', `/ia/semelhantes?${q}&excluir_id=${A.id}`, { token });
   assert.ok(!sem.corpo.semelhantes.some((s) => s.id === A.id));
 
-  // limiar configurável
   process.env.SEMELHANTES_LIMIAR = '0,999';
   const estrito = await h.req('GET', `/ia/semelhantes?${new URLSearchParams({ titulo: 'Licitação sem parecer', descricao: 'Licitação irregular com contrato' })}`, { token });
   assert.strictEqual(estrito.corpo.limiar, 0.999);
   assert.deepStrictEqual(estrito.corpo.semelhantes, []);
   delete process.env.SEMELHANTES_LIMIAR;
 
-  // achado excluído não é sugerido
   await h.req('DELETE', `/achados/${A.id}`, { token });
   const aposExcluir = await h.req('GET', `/ia/semelhantes?${q}`, { token });
   assert.ok(!aposExcluir.corpo.semelhantes.some((s) => s.id === A.id));

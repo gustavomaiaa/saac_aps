@@ -1,4 +1,3 @@
-// routes/auth.js — rotas de cadastro e login (Sprint III)
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -10,18 +9,18 @@ const { tratarErro, asyncHandler } = require('../middleware/erros');
 const v = require('../services/validacao');
 const crypto = require('crypto');
 
-// Comparação em tempo constante do código de convite (CODIGO_CONVITE no .env)
+// Tempo constante, para o tempo de resposta não revelar o código de convite.
 function conviteConfere(informado) {
   const esperado = process.env.CODIGO_CONVITE;
   const hash = (t) => crypto.createHash('sha256').update(String(t)).digest();
   return crypto.timingSafeEqual(hash(informado), hash(String(esperado).trim()));
 }
 
-// Custo do bcrypt (hash/compare ASSÍNCRONOS: não bloqueiam o event loop)
+// bcrypt assíncrono para não bloquear o event loop.
 const BCRYPT_CUSTO = 10;
 
-// Hash de uma senha aleatória (nunca coincide com nada). Quando o e-mail não existe, o login compara a senha com ele
-// só para gastar o mesmo tempo do e-mail existente: sem isso, a resposta rápida revelaria quais e-mails estão cadastrados.
+// Comparado quando o e-mail não existe, para o login levar o mesmo tempo
+// e não revelar quais e-mails estão cadastrados.
 const HASH_FALSO = bcrypt.hash(crypto.randomBytes(16).toString('hex'), BCRYPT_CUSTO);
 
 const router = express.Router();
@@ -30,7 +29,6 @@ router.post('/cadastro', limitarCadastro, asyncHandler(async (req, res) => {
   try {
     const corpo = v.corpoJson(req);
     v.exigir(corpo, ['nome', 'email', 'senha', 'area'], 'Todos os campos são obrigatórios: nome, email, senha e área.');
-    // Cadastro somente com código de convite (definido pelo administrador em CODIGO_CONVITE)
     if (!process.env.CODIGO_CONVITE || !process.env.CODIGO_CONVITE.trim()) {
       return res.status(403).json({ sucesso: false, erro: 'Cadastro desativado: o administrador ainda não definiu o código de convite (CODIGO_CONVITE) no servidor.' });
     }
@@ -47,10 +45,10 @@ router.post('/cadastro', limitarCadastro, asyncHandler(async (req, res) => {
       return res.status(409).json({ sucesso: false, erro: 'Já existe um usuário cadastrado com este email.' });
     }
 
-    // hash assíncrono; depois dele, a verificação do perfil e o INSERT rodam juntos (sem await entre eles)
+    // A verificação do perfil e o INSERT rodam sem await entre eles.
     const senhaHash = await bcrypt.hash(senha, BCRYPT_CUSTO);
 
-    // O primeiro usuario cadastrado vira administrador; os demais sao auditores
+    // O primeiro usuário cadastrado vira administrador.
     const perfil = db.prepare('SELECT COUNT(*) AS total FROM usuarios').get().total === 0 ? 'admin' : 'auditor';
 
     const resultado = db

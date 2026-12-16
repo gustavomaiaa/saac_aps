@@ -1,4 +1,3 @@
-// Sprint VI — tela "Qualidade da IA": endpoint só para administrador, taxas de aceitação por tipo e último benchmark.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');

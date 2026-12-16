@@ -1,6 +1,3 @@
-// routes/orgaos.js — CRUD de Orgaos (Sprint IV)
-// Um Orgao possui varios Achados (relacao 1:N, igual ao exemplo
-// "Professor x Disciplina" dado pelo professor).
 const express = require('express');
 const db = require('../db');
 const autenticarToken = require('../middleware/auth');
@@ -11,7 +8,6 @@ const auditoria = require('../services/auditoria');
 const consultas = require('../services/consultas');
 const regras = require('../services/regras');
 
-// Registra na trilha de auditoria o que foi feito com um órgão
 const auditarOrgao = (req, acao, id, antes, depois) => auditoria.registrar({
   usuarioId: req.usuario.id, acao, entidade: 'orgao', entidadeId: id,
   antes: antes && auditoria.estadoOrgao(antes), depois,
@@ -20,7 +16,7 @@ const auditarOrgao = (req, acao, id, antes, depois) => auditoria.registrar({
 const router = express.Router();
 router.use(autenticarToken);
 
-// Criar, editar e excluir órgãos: somente administradores (leitura liberada para qualquer usuário autenticado)
+// Criar, editar e excluir é só para admin; a leitura é livre para usuários autenticados.
 router.post('/', exigirAdmin, (req, res) => {
   try {
     const corpo = v.corpoJson(req);
@@ -53,7 +49,7 @@ router.get('/', (req, res) => {
   }
 });
 
-// Ranking de conformidade (declarado antes de '/:id' para não ser confundido com um id)
+// Declarada antes de '/:id' para não ser confundida com um id.
 router.get('/ranking', (req, res) => {
   try {
     return res.status(200).json({ sucesso: true, ranking: consultas.rankingOrgaos() });
@@ -62,7 +58,6 @@ router.get('/ranking', (req, res) => {
   }
 });
 
-// Detalhe do órgão: indicadores de conformidade, achados abertos e linha do tempo
 router.get('/:id/detalhe', (req, res) => {
   try {
     const id = v.idParam(req.params.id);
@@ -132,8 +127,8 @@ router.delete('/:id', exigirAdmin, (req, res) => {
         erro: `Não é possível excluir: existem ${auditorias.ativas} auditoria(s) vinculada(s) a este órgão.`,
       });
     }
-    // Todos os achados/auditorias já foram excluídos logicamente: continuam no banco (histórico/auditoria) e ainda
-    // referenciam o órgão, então o órgão também é removido de forma lógica (some das listas e não aceita novos achados)
+    // Achados e auditorias excluídos logicamente ainda referenciam o órgão,
+    // então o órgão também é removido de forma lógica.
     if (vinculados.total > 0 || auditorias.total > 0) {
       db.prepare("UPDATE orgaos SET excluido_em = datetime('now') WHERE id = ?").run(id);
       auditarOrgao(req, 'excluir', id, existente, { excluido: true });

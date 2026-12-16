@@ -1,4 +1,3 @@
-// Fuso America/Fortaleza, conflito de edição (409 por versão) e embeddings sem corrida
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -29,7 +28,6 @@ const esperar = async (cond, ms = 4000) => {
 const corpoPut = (a, extra = {}) => ({ titulo: a.titulo, descricao: a.descricao, severidade: a.severidade, orgao_id: a.orgao_id, status: a.status, ...extra });
 const qtdVetores = (id) => h.db.prepare('SELECT COUNT(*) n FROM achados_embedding WHERE achado_id = ?').get(id).n;
 
-// ---------------- Conflito de edição (409) ----------------
 test('versão: novo achado começa na versão 1 e cada alteração incrementa', async () => {
   const a = await h.novoAchado(token, orgao.id);
   assert.strictEqual(a.versao, 1);
@@ -116,7 +114,6 @@ test('migração: banco antigo (sem coluna versao) recebe a coluna com valor 1 e
   }
 });
 
-// ---------------- Fuso America/Fortaleza ----------------
 test('services/tempo: UTC → America/Fortaleza (UTC-3), inclusive virada de dia e formato ISO', () => {
   assert.strictEqual(paraFortaleza('2026-11-10 16:34:18'), '2026-11-10 13:34:18');
   assert.strictEqual(paraFortaleza('2026-11-10 02:30:00'), '2026-11-09 23:30:00');
@@ -166,7 +163,6 @@ test('frontend: nenhuma tela exibe criado_em sem passar pelas funções de fuso'
   }
 });
 
-// ---------------- Embeddings sem corrida ----------------
 test('embedding: achado excluído enquanto o vetor era gerado NÃO ganha vetor depois', async () => {
   ollama.modoEmbed = 'ok';
   ollama.atrasoEmbedFn = () => 200;

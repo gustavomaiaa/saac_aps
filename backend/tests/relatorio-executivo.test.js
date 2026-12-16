@@ -1,4 +1,3 @@
-// Sprint VI — item D: resumo executivo da auditoria. Fatos do SQL; narrativa da IA validada; texto fixo de reserva.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const h = require('./helpers');
@@ -85,7 +84,7 @@ test('auditoria sem achados, inexistente, id inválido, sem login e limite por u
   assert.strictEqual((await gerar(9999)).status, 404);
   assert.strictEqual((await gerar('abc')).status, 400);
   assert.strictEqual((await h.req('GET', `/ia/relatorio-auditoria/${aud.id}`)).status, 401);
-  assert.strictEqual((await gerar(aud.id, admin.token)).status, 200); // administrador também
+  assert.strictEqual((await gerar(aud.id, admin.token)).status, 200);
   const B = await h.novoUsuario('Bruno');
   process.env.IA_LIMITE_POR_MINUTO = '1';
   try {

@@ -1,13 +1,10 @@
-// services/achadosCrud.js — criação de achado (a mesma usada pela rota POST /api/achados e pela importação por IA).
-// Não valida o corpo nem abre transação: quem chama valida (services/validacao.js) e decide a transação.
+// Não valida nem abre transação: isso fica com quem chama.
 const db = require('../db');
 const regras = require('./regras');
 const relogio = require('./relogio');
 const auditoria = require('./auditoria');
 
-// dados: { titulo, descricao, severidade, status, orgao_id, recomendacao? }. `auditoriaId` (opcional) já foi conferido.
-// `origem` (opcional) vai como motivo do registro de criação na trilha (ex.: "Importado por IA (relatório)").
-// Devolve o id do achado criado.
+// `origem` vai como motivo do registro de criação na trilha.
 function inserirAchado(dados, usuarioId, { auditoriaId = null, origem = null } = {}) {
   const criadoEm = relogio.agoraSql();
   const status = dados.status || 'Em aberto';

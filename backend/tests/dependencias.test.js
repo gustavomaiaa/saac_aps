@@ -1,4 +1,3 @@
-// Auditoria final (B3): as dependências com avisos de segurança conhecidos precisam estar nas versões corrigidas.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');

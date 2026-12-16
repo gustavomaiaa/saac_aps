@@ -1,5 +1,4 @@
-// services/consultas.js — consultas SQL das regras: achados com risco/prazo/progresso, índice dos órgãos e
-// indicadores do dashboard. A "data atual" sempre vem de services/relogio.js (injetável).
+// A data atual vem de relogio.js, para os testes poderem fixá-la.
 const db = require('../db');
 const relogio = require('./relogio');
 const regras = require('./regras');
@@ -9,7 +8,7 @@ const ABERTOS_SQL = regras.STATUS_ABERTOS.map((s) => `'${s}'`).join(', ');
 const casePeso = (coluna) => `CASE ${coluna} ${Object.entries(regras.CONFIG.pesoSeveridade)
   .map(([severidade, peso]) => `WHEN '${severidade}' THEN ${peso}`).join(' ')} ELSE 0 END`;
 
-// Achados detalhados + pontuação de risco (só dos abertos) + contagem de planos
+// A pontuação de risco só se aplica a achados abertos.
 const SQL_ACHADOS = `
   SELECT base.*,
     CASE WHEN base.status IN (${ABERTOS_SQL}) THEN
@@ -25,7 +24,6 @@ const SQL_ACHADOS = `
     FROM vw_achados_detalhados v
   ) AS base`;
 
-// Acrescenta o indicador de prazo, o progresso e a sugestão de encerramento
 function completar(achado) {
   const { planos_total: total, planos_concluidos: concluidos } = achado;
   return {
@@ -53,14 +51,12 @@ function buscarAchado(id) {
   return linha ? completar(linha) : null;
 }
 
-// Condição SQL do filtro "Atrasados" (a data vai como parâmetro)
 const filtroAtrasados = () => ({ sql: `(status IN (${ABERTOS_SQL}) AND prazo_limite < ?)`, parametro: relogio.hoje() });
 
 const planosPendentes = (achadoId) => db.prepare(
   "SELECT COUNT(*) AS n FROM planos_acao WHERE achado_id = ? AND excluido = 0 AND status <> 'Concluído'"
 ).get(achadoId).n;
 
-// ---------- Órgãos ----------
 function indicesOrgaos(orgaoId) {
   const filtro = orgaoId === undefined ? '' : 'AND o.id = ?';
   const parametros = orgaoId === undefined ? [relogio.hoje()] : [relogio.hoje(), orgaoId];
@@ -89,7 +85,6 @@ const rankingOrgaos = () => indicesOrgaos()
   .sort((a, b) => b.indice - a.indice || a.nome.localeCompare(b.nome, 'pt-BR'))
   .map((o, i) => ({ posicao: i + 1, ...o }));
 
-// Linha do tempo do órgão: o que foi feito nele, nos achados dele e nos planos desses achados
 function linhaDoTempo(orgaoId, limite = 30) {
   const linhas = db.prepare(
     `SELECT au.id, au.acao, au.entidade, au.entidade_id, au.criado_em, au.motivo, au.antes, au.depois, u.nome AS usuario_nome,
@@ -110,7 +105,6 @@ function linhaDoTempo(orgaoId, limite = 30) {
   });
 }
 
-// ---------- Dashboard ----------
 function indicadoresDashboard() {
   const hoje = relogio.hoje();
   const um = (sql, ...p) => db.prepare(sql).get(...p);
@@ -132,7 +126,7 @@ function indicadoresDashboard() {
       `SELECT COUNT(*) AS n FROM planos_acao p JOIN achados a ON a.id = p.achado_id
        WHERE p.excluido = 0 AND a.excluido_em IS NULL AND p.status <> 'Concluído' AND p.prazo < ?`, hoje
     ).n,
-    // abertos = achados criados no mês; resolvidos = marcados como Implementado no mês (horário de Fortaleza)
+    // abertos = criados no mês; resolvidos = marcados como Implementado no mês (horário de Fortaleza).
     por_mes: db.prepare(
       `SELECT mes, SUM(abertos) AS abertos, SUM(resolvidos) AS resolvidos FROM (
          SELECT ${mesFortalezaSql('criado_em')} AS mes, 1 AS abertos, 0 AS resolvidos FROM vw_achados_detalhados
@@ -144,10 +138,9 @@ function indicadoresDashboard() {
   };
 }
 
-// ---------- Auditorias (Sprint VI) ----------
 const FILTRO_VIVOS = 'excluido_em IS NULL';
 
-// Indicadores de uma auditoria, todos calculados em SQL sobre os achados vinculados (sem excluídos)
+// Achados excluídos não entram.
 function indicadoresAuditoria(auditoriaId) {
   const hoje = relogio.hoje();
   const l = db.prepare(
@@ -177,7 +170,7 @@ function indicadoresAuditoria(auditoriaId) {
   };
 }
 
-// Achados Críticos "Em aberto" sem nenhum plano de ação (impedem concluir a auditoria)
+// Críticos em aberto sem plano de ação impedem concluir a auditoria.
 const criticosSemPlano = (auditoriaId) => db.prepare(
   `SELECT COUNT(*) AS n FROM achados a
    WHERE a.auditoria_id = ? AND a.${FILTRO_VIVOS} AND a.severidade = 'Crítico' AND a.status = 'Em aberto'

@@ -1,4 +1,3 @@
-// planos.js — CRUD de planos de ação dentro do detalhe do achado.
 // Carregado antes de achados.js; usa os helpers de config.js.
 let planosDoAchado = [];
 let podeEditarPlanos = false;
@@ -39,7 +38,6 @@ function cartaoPlano(p) {
     </div>`;
 }
 
-// Progresso, aviso de achado encerrado e a sugestão (sem forçar) de concluir o achado
 function mostrarResumoPlanos({ progresso, sugerir_implementado: sugerir }) {
   const alvo = document.getElementById('resumo-planos');
   let html = '';
@@ -95,7 +93,7 @@ function editarPlano(id) {
   document.getElementById('plano-descricao').focus();
 }
 
-// Exclusão em dois cliques (sem janela de confirmação do navegador)
+// Exclusão em dois cliques, sem o confirm() do navegador.
 async function excluirPlano(botao) {
   if (botao.dataset.confirmar !== '1') {
     botao.dataset.confirmar = '1';
@@ -121,7 +119,6 @@ async function atualizarAposPlanos() {
   carregarAchados();
 }
 
-// --- IA local: prazo sugerido (validado pelo servidor contra o SLA) ---
 document.getElementById('btn-sugerir-prazo').addEventListener('click', async () => {
   const caixa = document.getElementById('prazo-ia');
   const botao = document.getElementById('btn-sugerir-prazo');
@@ -144,7 +141,6 @@ document.getElementById('btn-sugerir-prazo').addEventListener('click', async () 
   }
 });
 
-// Usado pelo botão "Salvar como plano de ação" da recomendação da IA: o texto vem preenchido e editável
 function abrirPlanoComTexto(texto) {
   limparFormPlano();
   document.getElementById('plano-descricao').value = texto.slice(0, 2000);

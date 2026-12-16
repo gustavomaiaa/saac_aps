@@ -1,4 +1,3 @@
-// orgao.js — detalhe do órgão: índice de conformidade, achados abertos e linha do tempo (GET /orgaos/:id/detalhe)
 document.getElementById('menu').innerHTML = montarMenu('orgaos.html');
 
 const CLASSE_RISCO = { 'Baixo risco': 'badge-risco-baixo', 'Médio risco': 'badge-risco-medio', 'Alto risco': 'badge-risco-alto' };

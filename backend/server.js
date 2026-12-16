@@ -1,9 +1,6 @@
-// server.js — ponto de entrada do backend SAAC
-// Sprint III: Autenticacao | Sprint IV: CRUD de Orgaos e Achados (relacionados)
 require('dotenv').config();
 const { validarConfiguracao } = require('./config');
 
-// Recusa iniciar com configuração insegura/incompleta (ex.: sem JWT_SECRET)
 try {
   validarConfiguracao();
 } catch (erro) {
@@ -32,10 +29,9 @@ const { linhasDeInicio } = require('./services/banner');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Cabeçalhos de segurança HTTP
 app.use(helmet());
 
-// CORS restrito à(s) origem(ns) do frontend (CORS_ORIGIN, separadas por vírgula)
+// CORS_ORIGIN aceita várias origens, separadas por vírgula.
 const origensPermitidas = (process.env.CORS_ORIGIN || 'http://localhost:5500,http://127.0.0.1:5500,http://localhost:8080')
   .split(',').map((o) => o.trim()).filter(Boolean);
 app.use(cors({
@@ -55,17 +51,16 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/ia/importar', iaImportacaoRoutes);
 app.use('/api/ia/perguntar', iaPerguntasRoutes);
 app.use('/api/ia', iaRoutes);
-app.use('/api', planosRoutes); // /api/achados/:id/planos e /api/planos/:id
+app.use('/api', planosRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', servico: 'SAAC API', versao: require('./package.json').version });
 });
 
-// 404 em JSON e tratador global de erros (JSON genérico, sem stack trace nem caminhos)
 app.use(rotaNaoEncontrada);
 app.use(tratadorGlobal);
 
-// Só abre a porta quando executado diretamente (os testes importam o app sem listen)
+// Os testes importam o app sem abrir a porta.
 if (require.main === module) app.listen(PORT, () => {
   linhasDeInicio(PORT).forEach((linha) => console.log(linha));
 });

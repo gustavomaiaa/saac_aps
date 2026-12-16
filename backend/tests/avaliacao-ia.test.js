@@ -1,4 +1,3 @@
-// Sprint VI — item A: harness de avaliação (leave-one-out) determinístico, com servidor Ollama falso.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -14,7 +13,7 @@ const dataset = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'doc
 const itens = dataset.itens;
 const porTitulo = new Map(itens.map((i) => [i.titulo, i]));
 
-// Embedding falso: um eixo por severidade + ruído pequeno por id → os vizinhos de cada item são sempre da mesma severidade
+// Um eixo por severidade mais ruído por id: os vizinhos de cada item são da mesma severidade.
 const EIXO = { 'Crítico': 0, 'Alto': 1, 'Médio': 2, 'Baixo': 3 };
 function embedFalso(texto) {
   const titulo = (texto.match(/^search_document: (.*?)\. /) || [])[1];
@@ -25,7 +24,7 @@ function embedFalso(texto) {
   return v;
 }
 
-// Modelo falso: lê o título do último bloco <achado> do prompt. `erros` = ids que erra; `invalidos` = ids com saída quebrada.
+// `erros` = ids que o modelo falso erra; `invalidos` = ids com saída quebrada.
 const ORDEM = ['Crítico', 'Alto', 'Médio', 'Baixo'];
 function modeloFalso({ errosLlm = [], errosHibrido = [], invalidos = [] }) {
   return (corpo) => {
@@ -73,7 +72,7 @@ test('avaliação: kNN, LLM e híbrido com métricas conhecidas (acurácia, matr
   assert.strictEqual(r.knn.acuracia, 100);
   assert.strictEqual(r.knn.erro_ordinal_medio, 0);
   assert.strictEqual(r.itens, itens.length);
-  // LLM sozinho: 6 erros de 1 nível + 4 saídas inválidas (item 25 estava na lista de erros mas 26-29 são inválidos)
+  // LLM sozinho: 6 erros e 4 saídas inválidas (26 a 29 são inválidos).
   const llm = r.modelos['modelo-a'].llm;
   assert.strictEqual(llm.saidas_invalidas, 4);
   assert.strictEqual(llm.acertos, 48 - 6 - 4);

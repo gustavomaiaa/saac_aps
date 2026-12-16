@@ -1,7 +1,4 @@
-// Verificação no navegador da Sprint VI (banco temporário, Ollama FALSO): Auditorias, severidade híbrida com evidências,
-// importação com revisão, Qualidade da IA, Pergunte ao SAAC e resumo executivo.
-//   PLAYWRIGHT_DIR=<pasta com node_modules/playwright-core> [CHROMIUM_EXE=<chrome>] node scripts/verificacao-sprint6.js
-// Salva os prints em docs/prints/sprint6-*.png e falha se houver erro de JavaScript no console.
+// Uso: PLAYWRIGHT_DIR=<pasta> [CHROMIUM_EXE=<chrome>] node scripts/verificacao-sprint6.js
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,7 +17,7 @@ const ACHADOS_DO_TEXTO = [
   ['Acúmulo irregular', 'Acúmulo irregular de cargos na folha', 'Identificados 17 servidores com acúmulo de cargos, com pagamento indevido de R$ 380.000,00.', 'Alto', 'identificou 17 servidores com acúmulo de cargos incompatíveis em horário e função'],
 ];
 
-// O "modelo" falso: decide pelo esquema de saída pedido (format) ou pelo texto do prompt
+// O modelo falso decide pelo esquema de saída pedido (format) ou pelo texto do prompt.
 function respostaDoModelo(corpo) {
   const req = corpo.format && corpo.format.required ? corpo.format.required[0] : '';
   const prompt = corpo.prompt;
@@ -71,12 +68,10 @@ async function main() {
     await p.click('#btn-login');
     await p.waitForURL('**/dashboard.html');
 
-    // ---------- Auditorias ----------
     await p.goto(`${ambiente.front}/auditorias.html`);
     await ver('#tbody-auditorias tr', 'Auditoria de contratos e licitações 2025');
     await print('auditorias-lista');
 
-    // órgão e achados próprios para o fluxo (um Crítico em aberto sem plano e um Médio)
     const orgao = (await api('/orgaos', { method: 'POST', body: JSON.stringify({ nome: 'Fundação Municipal de Cultura', tipo: 'Fundação' }) })).dados.orgao;
     const crit = (await api('/achados', { method: 'POST', body: JSON.stringify({ titulo: 'Convênio sem prestação de contas', descricao: 'Convênio de R$ 50.000,00 sem prestação de contas entregue.', severidade: 'Crítico', orgao_id: orgao.id }) })).dados.achado;
     await api('/achados', { method: 'POST', body: JSON.stringify({ titulo: 'Acervo sem inventário atualizado', descricao: 'O inventário do acervo está desatualizado desde 2023.', severidade: 'Médio', orgao_id: orgao.id }) });
@@ -94,7 +89,6 @@ async function main() {
     await p.click('#btn-salvar-auditoria');
     await ver('#tbody-auditorias tr', 'Auditoria da Fundação de Cultura 2026');
 
-    // editar pela tela
     await p.locator('#tbody-auditorias tr').filter({ hasText: 'Auditoria da Fundação de Cultura 2026' }).locator('[data-editar]').click();
     await p.fill('#auditoria-titulo', 'Auditoria da Fundação de Cultura 2026 (revisada)');
     await p.click('#btn-salvar-auditoria');
@@ -104,14 +98,12 @@ async function main() {
     await ver('#aud-titulo', '(revisada)');
     await print('auditoria-detalhe-planejada');
 
-    // transição inválida (pular etapa) recusada pelo servidor
     const id = new URL(p.url()).searchParams.get('id');
     const atual = (await api(`/auditorias/${id}`)).dados.auditoria;
     const invalida = await api(`/auditorias/${id}`, { method: 'PUT', body: JSON.stringify({ ...atual, periodo_inicio: atual.periodo_inicio, status: 'Concluída', versao: atual.versao }) });
     assert.strictEqual(invalida.status, 409, `pular de Planejada para Concluída devia dar 409 (veio ${invalida.status}: ${invalida.dados.erro})`);
     console.log(`ok transição inválida recusada (${invalida.status}): ${invalida.dados.erro}`);
 
-    // iniciar execução, vincular achados
     await p.click('[data-destino="Em execução"]');
     await p.click('#btn-confirmar-estado');
     await ver('#botoes-estado button', 'Concluir');
@@ -130,7 +122,6 @@ async function main() {
     await print('auditoria-conclusao-bloqueada');
     await p.click('#btn-cancelar-estado');
 
-    // com o plano criado, conclui
     await api(`/achados/${crit.id}/planos`, { method: 'POST', body: JSON.stringify({ descricao: 'Exigir a prestação de contas do convênio', responsavel: 'Setor de convênios', prazo: hoje(20) }) });
     await p.reload();
     await p.click('[data-destino="Concluída"]');
@@ -138,12 +129,10 @@ async function main() {
     await ver('#botoes-estado', 'Reabrir');
     await print('auditoria-concluida');
 
-    // relatório com resumo executivo (D)
     await p.goto(`${ambiente.front}/auditoria-relatorio.html?id=${id}&resumo=1`);
     await ver('#rel-ia-texto', 'indicadores');
     await print('auditoria-relatorio-resumo-executivo');
 
-    // ---------- Severidade híbrida com evidências ----------
     await p.goto(`${ambiente.front}/achados.html`);
     await p.click('#btn-novo-achado');
     await p.fill('#achado-titulo', 'Contrato assinado sem licitação');
@@ -154,14 +143,13 @@ async function main() {
     await print('achado-severidade-achados-parecidos-apoio');
     await p.keyboard.press('Escape');
 
-    // ---------- Importar relatório com revisão ----------
     await p.goto(`${ambiente.front}/importar.html`);
     await selecionar('#imp-auditoria', 'Auditoria de contratos e licitações 2025');
     await p.fill('#imp-texto', RELATORIO);
     await p.click('#btn-analisar');
     await p.locator('#passo-revisao').waitFor({ state: 'visible', timeout: 30000 });
     await print('importar-revisao');
-    // o vetor do Ollama falso é grosseiro e marca vários como duplicata (desmarcados): o auditor revisa e marca 4
+    // O vetor do Ollama falso é grosseiro e marca vários como duplicata; por isso o script marca 4 à mão.
     await p.locator('.cand-marcar').evaluateAll((cs) => cs.forEach((c, i) => { c.checked = i < 4; }));
     await p.click('#btn-gravar');
     await p.locator('#passo-final').waitFor({ state: 'visible', timeout: 15000 }).catch(async (e) => {
@@ -169,12 +157,10 @@ async function main() {
     });
     await print('importar-gravado');
 
-    // ---------- Qualidade da IA (administrador) ----------
     await p.goto(`${ambiente.front}/qualidade-ia.html`);
     await p.waitForLoadState('networkidle');
     await print('qualidade-da-ia');
 
-    // ---------- Pergunte ao SAAC ----------
     await p.goto(`${ambiente.front}/perguntar.html`);
     await p.click('#chat-sugestoes button[data-q^="Quantos achados cr"]');
     await ver('.chat-ia', 'Fontes e consultas');

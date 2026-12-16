@@ -1,7 +1,5 @@
-// Arnês da verificação no navegador: sobe o backend com banco TEMPORÁRIO, um Ollama FALSO e o frontend
-// estático em portas próprias, e abre o Chromium com o playwright-core instalado FORA do projeto.
-//   PLAYWRIGHT_DIR = pasta que contém node_modules/playwright-core
-//   CHROMIUM_EXE   = (opcional) caminho do executável do Chromium
+// O playwright-core fica fora do projeto: PLAYWRIGHT_DIR é a pasta que contém node_modules/playwright-core.
+// CHROMIUM_EXE (opcional) é o caminho do executável do Chromium.
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -63,7 +61,7 @@ async function subir({ seed = true } = {}) {
     await contexto.route('http://localhost:3000/**', (rota) => rota.continue({ url: rota.request().url().replace('localhost:3000', `127.0.0.1:${PORTA_API}`) }));
     const p = await contexto.newPage();
     p.on('pageerror', (e) => erros.push(`pageerror: ${e.message}`));
-    // erros de console do navegador (respostas 4xx esperadas aparecem como "Failed to load resource" e são ignoradas)
+    // Respostas 4xx esperadas aparecem no console como "Failed to load resource" e são ignoradas.
     p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) erros.push(`console: ${m.text()}`); });
     p.on('dialog', async (d) => { erros.push(`janela inesperada: ${d.message()}`); await d.dismiss(); });
     return p;

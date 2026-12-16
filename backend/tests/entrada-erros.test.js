@@ -1,4 +1,3 @@
-// Validação central de entrada, handler global de erros e verificação de configuração
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const { spawnSync } = require('node:child_process');
@@ -19,7 +18,7 @@ after(() => h.encerrar());
 const ok = () => ({ titulo: 'Achado valido', descricao: 'Descricao valida', severidade: 'Alto', orgao_id: orgao.id });
 const SEM_VAZAMENTO = /\n\s+at\s|node_modules|\.js:\d+|[A-Z]:\\/;
 
-// Requisição com corpo cru (para JSON inválido, null, array, grande...)
+// Corpo cru, para enviar JSON inválido, null, array e corpo grande.
 async function bruto(metodo, caminho, { corpo, tipo = 'application/json', autenticado = true } = {}) {
   const headers = { 'Content-Type': tipo };
   if (autenticado) headers.Authorization = `Bearer ${token}`;
@@ -37,7 +36,6 @@ const jsonLimpo = (r, status) => {
   assert.doesNotMatch(r.texto, SEM_VAZAMENTO);
 };
 
-// ---------- Achados: tipos e tamanhos ----------
 test('achado: tipos errados em título/descrição/severidade/status viram 400 (nunca 500) e sem stack trace', async () => {
   const casos = [
     { ...ok(), titulo: 12345678 }, { ...ok(), titulo: { a: 1 } }, { ...ok(), titulo: ['abcdefgh'] }, { ...ok(), titulo: true },
@@ -52,7 +50,6 @@ test('achado: descrição só com espaços e título só com espaços são rejei
   assert.strictEqual(d.status, 400);
   assert.match(d.corpo.erro, /descrição/i);
   assert.strictEqual((await h.req('POST', '/achados', { token, body: { ...ok(), titulo: '        ' } })).status, 400);
-  // também na edição
   const a = await h.novoAchado(token, orgao.id);
   const put = await h.req('PUT', `/achados/${a.id}`, { token, body: { ...ok(), status: 'Em aberto', descricao: '   ' } });
   assert.strictEqual(put.status, 400);
@@ -84,7 +81,6 @@ test('achado: orgao_id precisa ser inteiro positivo (booleano, objeto, array, ne
   assert.strictEqual((await h.req('POST', '/achados', { token, body: { ...ok(), orgao_id: 99999 } })).status, 400, 'órgão inexistente');
 });
 
-// ---------- Query string: filtros, página, limite ----------
 test('listagem: filtros e paginação inválidos geram 400 em JSON (arrays, objetos, texto, zero, negativo)', async () => {
   const invalidos = [
     'orgao_id=abc', 'orgao_id=1&orgao_id=2', 'orgao_id[]=1', 'orgao_id[a]=1', 'orgao_id=-1', 'orgao_id=0',
@@ -93,7 +89,6 @@ test('listagem: filtros e paginação inválidos geram 400 em JSON (arrays, obje
     'pagina=abc', 'pagina=0', 'pagina=-1', 'pagina=1e9', 'pagina=1.5', 'pagina[]=1', 'limite=0', 'limite=-5', 'limite=abc', 'limite=1.9', 'limite[]=5',
   ];
   for (const q of invalidos) jsonLimpo(await bruto('GET', `/achados?${q}`), 400);
-  // o CSV usa os mesmos filtros
   jsonLimpo(await bruto('GET', '/achados/exportar.csv?orgao_id=1&orgao_id=2'), 400);
 });
 
@@ -106,7 +101,6 @@ test('listagem: limite acima de 100 é limitado a 100 e página além do fim é 
   assert.strictEqual(q100.status, 200, 'busca com exatamente 100 caracteres é aceita');
 });
 
-// ---------- IDs ----------
 test('IDs de rota precisam ser inteiros positivos (400 em vez de 404/500)', async () => {
   for (const id of ['abc', '0', '-1', '1.5', '1e3', '99999999999999999999', '1;DROP%20TABLE%20achados']) {
     jsonLimpo(await bruto('GET', `/achados/${id}`), 400);
@@ -121,7 +115,6 @@ test('IDs de rota precisam ser inteiros positivos (400 em vez de 404/500)', asyn
   assert.strictEqual((await h.req('GET', '/achados/99999', { token })).status, 404, 'inteiro válido inexistente continua 404');
 });
 
-// ---------- Órgãos ----------
 test('órgão: tipos e tamanhos inválidos viram 400', async () => {
   for (const corpo of [{ nome: 12345, tipo: 'Autarquia' }, { nome: { a: 1 }, tipo: 'Autarquia' }, { nome: 'O'.repeat(151), tipo: 'Autarquia' },
     { nome: 'Órgão ok', tipo: ['Autarquia'] }, { nome: 'Órgão ok', tipo: 'Inexistente' }, { nome: 'ab', tipo: 'Autarquia' }, { nome: 'Nome\u0000ruim', tipo: 'Autarquia' }]) {
@@ -130,7 +123,6 @@ test('órgão: tipos e tamanhos inválidos viram 400', async () => {
   assert.strictEqual((await h.req('POST', '/orgaos', { token, body: { nome: 'O'.repeat(150), tipo: 'Autarquia' } })).status, 201);
 });
 
-// ---------- Cadastro e login ----------
 test('cadastro: tipos e tamanhos inválidos viram 400 (nome, e-mail, senha, área)', async () => {
   const base = { nome: 'Fulano de Tal', email: 'fulano@teste.com', senha: '123456', area: 'Saúde' };
   const invalidos = [
@@ -149,7 +141,6 @@ test('login: e-mail/senha com tipo errado viram 400', async () => {
   }
 });
 
-// ---------- Corpo JSON e rotas ----------
 test('JSON malformado, corpo null/array/texto e corpo gigante respondem 400/413 em JSON, sem stack trace', async () => {
   jsonLimpo(await bruto('POST', '/auth/cadastro', { corpo: '{"nome": ', autenticado: false }), 400);
   jsonLimpo(await bruto('POST', '/achados', { corpo: 'null' }), 400);
@@ -182,7 +173,6 @@ test('tratador global: erro inesperado vira JSON genérico, sem mensagem interna
   assert.strictEqual(status, 413);
 });
 
-// ---------- Configuração ----------
 test('o servidor se recusa a subir sem JWT_SECRET (processo termina com código 1 e mensagem clara)', () => {
   const servidor = path.join(__dirname, '..', 'server.js');
   for (const jwt of ['', '   ']) {
@@ -197,7 +187,6 @@ test('o servidor se recusa a subir sem JWT_SECRET (processo termina com código 
   assert.doesNotThrow(() => validarConfiguracao({ JWT_SECRET: 'a'.repeat(40) }));
 });
 
-// ---------- Unidade: funções de validação ----------
 test('validacao: texto, inteiros, paginação e limites documentados', () => {
   assert.strictEqual(v.texto('  ola mundo  ', 'O campo', { min: 3, max: 20 }), 'ola mundo');
   assert.throws(() => v.texto(5, 'O campo', {}), /deve ser um texto/);
@@ -213,7 +202,6 @@ test('validacao: texto, inteiros, paginação e limites documentados', () => {
   assert.strictEqual(v.LIMITES.descricao.max, 4000);
 });
 
-// ---------- IA: entrada ----------
 test('IA: corpo/consulta com tipos errados geram 400 (não 500)', async () => {
   const rec = { titulo: 'Titulo da IA', descricao: 'Descricao da IA', severidade: 'Alto', orgao_nome: 'Órgão', orgao_tipo: 'Secretaria' };
   for (const extra of [{ titulo: 123 }, { descricao: { a: 1 } }, { severidade: ['Alto'] }, { orgao_nome: 5 }, { orgao_nome: 'O'.repeat(151) }, { achado_id: 'abc' }, { titulo: 'T'.repeat(201) }]) {

@@ -1,5 +1,4 @@
-// Testes de aceitação da Sprint V: cada critério de docs/SPRINT_V.md tem um teste com o mesmo ID no nome.
-// Tudo pela API, com banco em memória.
+// Cada critério de aceite do documento tem um teste com o mesmo ID no nome.
 const h = require('./helpers');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -19,7 +18,6 @@ before(async () => {
 });
 after(() => h.encerrar());
 
-// ---------- apoio ----------
 const orgaoNovo = () => { sequencia += 1; return h.novoOrgao(admin.token, `Órgão de aceitação ${sequencia}`); };
 async function achadoNovo(extra = {}) {
   const orgao = await orgaoNovo();
@@ -35,7 +33,6 @@ async function planoNovo(achado, extra = {}) {
 const acoes = (entidade, id) => h.db.prepare('SELECT acao FROM auditoria WHERE entidade = ? AND entidade_id = ? ORDER BY id')
   .all(entidade, id).map((l) => l.acao);
 
-// ---------- F1 — Órgãos ----------
 test('F1.CA1 — cadastrar órgão com nome e tipo válidos; inválidos recebem 400', async () => {
   const ok = await h.req('POST', '/orgaos', { token: admin.token, body: { nome: 'Secretaria de Obras', tipo: 'Secretaria' } });
   assert.strictEqual(ok.status, 201);
@@ -91,7 +88,6 @@ test('F1.CA6 — criar, editar e excluir órgão ficam na auditoria', async () =
   assert.deepStrictEqual(acoes('orgao', orgao.id), ['criar', 'editar', 'excluir']);
 });
 
-// ---------- F2 — Achados ----------
 test('F2.CA1 — cadastrar achado nasce "Em aberto"; dados inválidos recebem 400', async () => {
   const achado = await achadoNovo();
   assert.strictEqual(achado.status, 'Em aberto');
@@ -157,7 +153,6 @@ test('F2.CA7 — auditoria das ações e desfazer a última edição', async () 
   assert.deepStrictEqual(acoes('achado', a.id), ['criar', 'editar', 'restaurar', 'excluir']);
 });
 
-// ---------- F3 — Planos de ação ----------
 test('F3.CA1 — criar plano com campos obrigatórios; nasce "Pendente"', async () => {
   const a = await achadoNovo();
   const r = await h.req('POST', `/achados/${a.id}/planos`, { token: ana.token, body: corpoPlano() });
@@ -228,7 +223,6 @@ test('F3.CA8 — entradas inválidas recebem 400', async () => {
   }
 });
 
-// ---------- o documento e os testes andam juntos ----------
 test('todo critério de aceite de docs/SPRINT_V.md tem um teste com o mesmo ID', () => {
   const doc = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'SPRINT_V.md'), 'utf8');
   const criterios = [...doc.matchAll(/^- \*\*(F\d\.CA\d+)\*\*/gm)].map((m) => m[1]);

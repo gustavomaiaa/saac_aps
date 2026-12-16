@@ -1,4 +1,3 @@
-// tests/fake-ollama.js — servidor HTTP falso no lugar do Ollama (os testes nunca exigem o Ollama real)
 const http = require('node:http');
 
 // Vetor de 5 dimensões: contagem de palavras-chave (assuntos) + 0,01 para nunca ser nulo

@@ -1,4 +1,3 @@
-// Auditoria final (B5): a análise de padrões da IA agrupa os achados por mês no mesmo fuso do dashboard (America/Fortaleza).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const h = require('./helpers');

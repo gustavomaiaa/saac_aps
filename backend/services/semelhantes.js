@@ -1,10 +1,7 @@
-// services/semelhantes.js — achados semelhantes por embeddings (nomic-embed-text via Ollama) + cosseno em JS.
-// Os vetores ficam na tabela achados_embedding; nada sai da máquina.
 const db = require('../db');
 const ia = require('./ia');
 const { cosseno, textoDoAchado } = require('./vetores');
 
-// Limiar mínimo para listar um achado como "parecido" (padrão 0,80) e limiar de "possível duplicidade" (padrão 0,90)
 function limiarSemelhante() {
   const n = Number(String(process.env.SEMELHANTES_LIMIAR || '').replace(',', '.'));
   return n > 0 && n <= 1 ? n : 0.80;
@@ -23,21 +20,19 @@ function guardarEmbedding(achadoId, vetor, modelo) {
   ).run(achadoId, JSON.stringify(vetor), modelo);
 }
 
-// Gera e grava o embedding de um achado. Lança ErroIA se o Ollama/modelo não estiver disponível.
 async function atualizarEmbedding(achadoId) {
   const achado = db.prepare('SELECT titulo, descricao FROM achados WHERE id = ? AND excluido_em IS NULL').get(achadoId);
   if (!achado) return false;
   const texto = textoDoAchado(achado.titulo, achado.descricao);
   const { vetor, modelo } = await ia.embedding(texto);
-  // Enquanto o modelo respondia o achado pode ter sido excluído ou editado: nesse caso o vetor é obsoleto e NÃO é gravado
-  // (uma geração mais nova cuida do texto atual)
+  // Se o achado foi excluído ou editado durante a chamada ao modelo, o vetor está obsoleto e não é gravado.
   const atual = db.prepare('SELECT titulo, descricao FROM achados WHERE id = ? AND excluido_em IS NULL').get(achadoId);
   if (!atual || textoDoAchado(atual.titulo, atual.descricao) !== texto) return false;
   guardarEmbedding(achadoId, vetor, modelo);
   return true;
 }
 
-// Chamada "dispare e esqueça" usada ao criar/editar: nunca atrapalha a requisição se a IA estiver fora
+// Não espera o resultado: a IA fora do ar não pode atrapalhar a criação ou a edição.
 function atualizarEmbeddingEmSegundoPlano(achadoId) {
   return atualizarEmbedding(achadoId).catch((erro) => {
     if (!(erro instanceof ia.ErroIA)) console.error('Erro ao gerar embedding:', erro);
@@ -49,8 +44,6 @@ function removerEmbedding(achadoId) {
   db.prepare('DELETE FROM achados_embedding WHERE achado_id = ?').run(achadoId);
 }
 
-// Os 3 achados mais parecidos com o texto informado, acima do limiar.
-// opcoes: { orgaoId, excluirId }. Lança ErroIA (503/504/502) se não houver embeddings disponíveis.
 async function buscarSemelhantes(titulo, descricao, opcoes = {}) {
   const limiar = limiarSemelhante();
   const { vetor } = await ia.embedding(textoDoAchado(titulo, descricao));
@@ -84,7 +77,7 @@ async function buscarSemelhantes(titulo, descricao, opcoes = {}) {
   };
 }
 
-// Achados ativos que já têm embedding (e, portanto, severidade definida por um auditor): base do kNN do classificador
+// Base do kNN: achados ativos que já têm embedding.
 function corpusClassificado() {
   return db.prepare(
     `SELECT a.id, a.titulo, a.descricao, a.severidade, a.orgao_id, e.vetor
@@ -92,8 +85,6 @@ function corpusClassificado() {
   ).all().map((l) => ({ ...l, vetor: JSON.parse(l.vetor) }));
 }
 
-// Gera embeddings dos achados ativos que ainda não têm (ou de todos, com { todos: true }).
-// Usado por `npm run embeddings` e pelo seed. Devolve { gerados, falhas, total, erro }.
 async function reindexar({ todos = false } = {}) {
   const achados = db.prepare(
     `SELECT a.id FROM achados a
@@ -108,7 +99,7 @@ async function reindexar({ todos = false } = {}) {
       gerados += 1;
     } catch (e) {
       erro = e instanceof ia.ErroIA ? e.message : String(e.message || e);
-      break; // se a IA/modelo está fora do ar, não adianta tentar os demais
+      break; // Se a IA está fora do ar, não adianta tentar os demais.
     }
   }
   return { total: achados.length, gerados, falhas: achados.length - gerados, erro };

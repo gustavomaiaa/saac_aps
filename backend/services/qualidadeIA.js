@@ -1,5 +1,3 @@
-// services/qualidadeIA.js — indicadores de qualidade da IA para a tela "Qualidade da IA" (somente admin).
-// Tudo vem do registro de uso (ia_uso) e do último benchmark gravado por `npm run ia:avaliar`.
 const fs = require('node:fs');
 const path = require('node:path');
 const db = require('../db');
@@ -26,7 +24,7 @@ function usoPorTipo() {
   });
 }
 
-// Severidade híbrida: quanto o auditor aceita quando IA e vizinhos concordam ou divergem
+// Aceitação conforme LLM e vizinhos concordam ou divergem.
 function severidadeHibrida() {
   const linhas = db.prepare(
     `SELECT json_extract(detalhe, '$.confianca') AS confianca, COUNT(*) AS total,

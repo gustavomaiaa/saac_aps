@@ -1,4 +1,3 @@
-// config.js — URL base da API e helper de autenticação compartilhado
 const API_URL = 'http://localhost:3000/api';
 
 function obterToken() {
@@ -23,16 +22,13 @@ function logout() {
   window.location.href = 'login.html';
 }
 
-// --- Sprint V: helpers compartilhados ---
-
-// Escapa texto antes de inserir em innerHTML (evita XSS com dados digitados pelo usuario)
+// Escapa antes de inserir em innerHTML, contra XSS.
 function esc(valor) {
   const mapa = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   return String(valor ?? '').replace(/[&<>"']/g, (c) => mapa[c]);
 }
 
-// Chamada autenticada a API. Em qualquer 401 limpa a sessao e volta para o login.
-// Devolve { ok, status, dados }. Erros de rede lancam excecao (tratada por quem chama).
+// Em 401 limpa a sessão e volta para o login. Erros de rede lançam exceção.
 async function api(caminho, opcoes = {}) {
   const resposta = await fetch(`${API_URL}${caminho}`, {
     ...opcoes,
@@ -48,7 +44,6 @@ function usuarioLogado() {
   try { return JSON.parse(localStorage.getItem('saac_usuario')) || null; } catch (e) { return null; }
 }
 
-// Menu de navegacao padrao (com botao Sair) usado em todas as telas
 function montarMenu(ativo) {
   const itens = [['dashboard.html', 'Dashboard'], ['orgaos.html', 'Órgãos'], ['auditorias.html', 'Auditorias'], ['achados.html', 'Achados'], ['importar.html', 'Importar relatório'], ['perguntar.html', 'Pergunte ao SAAC'], ['relatorio.html', 'Relatório']];
   const usuario = usuarioLogado();
@@ -57,18 +52,17 @@ function montarMenu(ativo) {
   return `${links}<a href="#" onclick="logout(); return false;">Sair</a>`;
 }
 
-// Classe do selo de estado de uma auditoria (Sprint VI)
 function classeStatusAuditoria(status) {
   return { 'Planejada': 'badge-aud-planejada', 'Em execução': 'badge-aud-execucao', 'Concluída': 'badge-aud-concluida', 'Cancelada': 'badge-aud-cancelada' }[status] || 'badge-status';
 }
 
-// --- Horários: o servidor guarda e devolve UTC; as telas exibem em America/Fortaleza (UTC-3) ---
+// O servidor usa UTC; as telas exibem em America/Fortaleza (UTC-3).
 const FUSO_HORARIO = 'America/Fortaleza';
 const FORMATADOR_HORARIO = new Intl.DateTimeFormat('pt-BR', {
   timeZone: FUSO_HORARIO, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 
-// Aceita '2026-11-10 16:34:18' (SQLite, UTC), ISO com ou sem 'Z' e objetos Date. Devolve Date ou null.
+// Datas do SQLite vêm em UTC e sem 'Z'.
 function dataDeUtc(valor) {
   if (valor instanceof Date) return Number.isNaN(valor.getTime()) ? null : valor;
   if (valor === null || valor === undefined || valor === '') return null;
@@ -85,7 +79,6 @@ function partesHorario(d) {
   return p;
 }
 
-// 'dd/mm/aaaa hh:mm' em America/Fortaleza
 function formatarDataHora(valor) {
   const d = dataDeUtc(valor);
   if (!d) return '';
@@ -93,12 +86,11 @@ function formatarDataHora(valor) {
   return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
 
-// Datas de calendário (prazos) vêm como 'AAAA-MM-DD' e não têm fuso: só se inverte a ordem
+// Prazos vêm como 'AAAA-MM-DD', sem fuso: só se inverte a ordem.
 function formatarDiaIso(valor) {
   return /^\d{4}-\d{2}-\d{2}$/.test(valor || '') ? valor.split('-').reverse().join('/') : '';
 }
 
-// 'dd/mm/aaaa' em America/Fortaleza
 function formatarData(valor) {
   const d = dataDeUtc(valor);
   if (!d) return '';

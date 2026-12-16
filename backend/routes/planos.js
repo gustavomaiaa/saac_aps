@@ -1,6 +1,4 @@
-// routes/planos.js — CRUD de Planos de ação (Sprint V). Um achado possui N planos.
-//   GET/POST /api/achados/:id/planos     GET/PUT/DELETE /api/planos/:id
-// A autenticação é aplicada por rota (o router é montado em /api e não pode afetar as demais).
+// A autenticação é por rota: o router é montado em /api e não pode afetar as demais.
 const express = require('express');
 const db = require('../db');
 const autenticarToken = require('../middleware/auth');
@@ -15,7 +13,6 @@ const router = express.Router();
 const naoEncontrado = (res, oque) => res.status(404).json({ sucesso: false, erro: `${oque} não encontrado.` });
 const achadoAtivo = (id) => db.prepare('SELECT * FROM achados WHERE id = ? AND excluido_em IS NULL').get(id);
 
-// Plano não excluído cujo achado também não foi excluído
 function planoAtivo(id) {
   return db.prepare(
     `SELECT p.* FROM planos_acao p JOIN achados a ON a.id = p.achado_id
@@ -23,7 +20,7 @@ function planoAtivo(id) {
   ).get(id);
 }
 
-// Mesma regra dos achados: só quem criou o achado ou um administrador altera os planos dele
+// Só o criador do achado ou um administrador altera os planos dele.
 function podeAlterarPlanos(req, achado, res) {
   if (req.usuario.perfil === 'admin' || achado.criado_por_id === req.usuario.id) return true;
   res.status(403).json({
@@ -33,7 +30,7 @@ function podeAlterarPlanos(req, achado, res) {
   return false;
 }
 
-// Achado encerrado não recebe alterações nos planos: é preciso reabri-lo (assim "Implementado" continua coerente)
+// Achado encerrado precisa ser reaberto antes, para "Implementado" continuar coerente.
 function exigirAchadoAberto(achado) {
   if (!regras.estaAberto(achado.status)) {
     throw new ErroRegra(`O achado está "${achado.status}": reabra o achado para alterar os planos de ação.`);
@@ -47,10 +44,9 @@ function exigirPrazoValido(prazo, diaCriacao) {
   }
 }
 
-// Plano com a indicação de vencimento
 const comSituacao = (plano) => ({ ...plano, ...regras.situacaoPlano(plano) });
 
-// Progresso do achado e a sugestão (nunca automática) de movê-lo para Implementado
+// A sugestão de mover para Implementado nunca é aplicada automaticamente.
 function resumoDoAchado(achadoId) {
   const { status } = achadoAtivo(achadoId);
   const { total, concluidos } = db.prepare(

@@ -1,4 +1,3 @@
-// Regras de negócio dos achados: máquina de estados, SLA e pontuação de risco (relógio fixado nos testes).
 const h = require('./helpers');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');

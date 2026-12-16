@@ -1,18 +1,15 @@
-// Regras determinísticas da validação da interpretação da IA (services/padroes.js):
-// status/severidades inexistentes, tendência com meses empatados e ação prioritária inválida.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const h = require('./helpers');
 const fake = require('./fake-ollama');
 const padroes = require('../services/padroes');
 
-// ---- Dados de apoio (fatos reais gerados pelo próprio sistema) ----
 const base = {
   total_achados: 4, em_aberto: 4,
   por_severidade: { Alto: 2, Baixo: 2 },
   por_tipo_orgao: { Prefeitura: 4 },
   orgaos_reincidentes: [{ nome: 'Prefeitura Y', tipo: 'Prefeitura', total: 4 }],
-  por_mes: { '2026-08': 2, '2026-09': 2 }, // EMPATE entre os meses
+  por_mes: { '2026-08': 2, '2026-09': 2 }, // empate entre os meses
 };
 const empate = padroes.montarFatosEMeta(base);
 const distinto = padroes.montarFatosEMeta({ ...base, por_mes: { '2026-08': 3, '2026-09': 1 } });
@@ -35,7 +32,6 @@ test('meta dos fatos: posição dos fatos de meses e reincidentes e detecção d
   assert.strictEqual(semReincidentes.meta.haReincidentes, false);
 });
 
-// ---------------- Regra 1: status e severidades inexistentes ----------------
 test('regra 1: linha que cita status inexistente é descartada (Resolvido, Fechado, Concluído, Pendente...)', () => {
   const invalidos = [
     'Risco: Há achados com status "Resolvido" que ainda exigem acompanhamento do órgão [2].',
@@ -82,7 +78,6 @@ test('regra 1: severidade fora de Crítico/Alto/Médio/Baixo é descartada; as v
   }
 });
 
-// ---------------- Regra 2: tendência com meses empatados ----------------
 test('regra 2: com meses empatados a linha de Tendência do modelo é trocada pela frase fixa (sem palavras de variação)', () => {
   const variacoes = [
     'Tendência: A tendência de aumentar a frequência de achados em 2026-08 e 2026-09 exige ajustes [7].',
@@ -97,7 +92,7 @@ test('regra 2: com meses empatados a linha de Tendência do modelo é trocada pe
     assert.ok(!/aument|queda|cresc|diminu|tendência de/i.test(r.analise.split('\n').find((l) => l.startsWith('Tendência'))), linha);
     assert.strictEqual(r.substituidas, 1);
   }
-  // mesmo uma Tendência "inofensiva" não é aceita quando há empate: só a frase fixa
+  // Com empate, nem uma Tendência inofensiva é aceita.
   const r = validar([RISCO, CONC, TEND_OK]);
   assert.ok(r.analise.includes(FIXA_TENDENCIA));
   assert.ok(!r.analise.includes('parece estável'));
@@ -110,7 +105,6 @@ test('regra 2: com meses distintos a Tendência do modelo é mantida (sem frase 
   assert.strictEqual(r.substituidas, 0);
 });
 
-// ---------------- Regra 3: ação prioritária ----------------
 test('regra 3: ação válida é mantida; ação com status/severidade inválidos vira a ação fixa dos órgãos reincidentes', () => {
   const ok = validar([RISCO, CONC, TEND_OK, ACAO_OK]);
   assert.ok(ok.analise.includes(ACAO_OK));
@@ -144,7 +138,6 @@ test('fallback continua valendo: com menos de 2 linhas úteis só os fatos são 
   assert.strictEqual(r.substituidas, 0);
 });
 
-// ---------------- Integração pela API ----------------
 let token; let ollama;
 before(async () => {
   await h.iniciar();

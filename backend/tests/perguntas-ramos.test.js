@@ -1,4 +1,3 @@
-// Sprint VI — item C (complemento): ramos de borda do "Pergunte ao SAAC" (parâmetros, roteador, degradação da IA).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const h = require('./helpers');

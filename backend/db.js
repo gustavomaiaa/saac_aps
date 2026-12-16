@@ -1,6 +1,4 @@
-// db.js — inicializa o banco SQLite e as tabelas do sistema
-// Usa o modulo nativo node:sqlite (embutido no Node.js >= 22.5),
-// sem dependencia nativa (sem compilador C++ necessario).
+// node:sqlite dispensa dependência nativa, mas exige Node 22.5 ou mais recente.
 const path = require('path');
 const { normalizarBusca } = require('./services/texto');
 
@@ -15,17 +13,15 @@ try {
   throw erro;
 }
 
-// SAAC_DB_PATH permite usar outro arquivo (ou ':memory:') nos testes automatizados
+// SAAC_DB_PATH permite usar outro arquivo (ou ':memory:') nos testes.
 const dbPath = process.env.SAAC_DB_PATH || path.join(__dirname, 'saac.db');
 const db = new DatabaseSync(dbPath);
 
-// Garante integridade referencial (FK) entre achados e orgaos/usuarios
+// O SQLite só aplica chaves estrangeiras com este PRAGMA ligado.
 db.exec('PRAGMA foreign_keys = ON;');
 
-// Busca sem acento e sem diferença de maiúsculas: o LIKE do SQLite só ignora a caixa de letras ASCII, então o texto é
-// normalizado por uma função do próprio banco (normalizar_busca). Assim vale para os registros já existentes e para
-// qualquer caminho de gravação (criar, editar, desfazer, seed), sem coluna extra para manter em dia.
-// db.function existe a partir do Node 22.13; antes disso a busca volta a ser a comparação simples do LIKE.
+// O LIKE do SQLite só ignora a caixa em ASCII; a função cobre acentos sem exigir coluna extra.
+// db.function existe a partir do Node 22.13; antes disso a busca fica no LIKE simples.
 db.buscaNormalizada = typeof db.function === 'function';
 if (db.buscaNormalizada) db.function('normalizar_busca', { deterministic: true }, (texto) => normalizarBusca(texto));
 
@@ -40,9 +36,6 @@ db.exec(`
   );
 `);
 
-// --- Sprint IV: entidades relacionadas (CRUD) ---
-// Relação 1:N — um Orgao possui varios Achados (igual ao exemplo
-// "Professor x Disciplina" dado pelo professor).
 db.exec(`
   CREATE TABLE IF NOT EXISTS orgaos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -68,35 +61,31 @@ db.exec(`
   );
 `);
 
-// Migracao idempotente: adiciona a coluna somente se ela ainda nao existir
+// O SQLite não tem ADD COLUMN IF NOT EXISTS.
 function adicionarColunaSeNaoExistir(tabela, coluna, definicao) {
   const existe = db.prepare(`PRAGMA table_info(${tabela})`).all().some((c) => c.name === coluna);
   if (!existe) db.exec(`ALTER TABLE ${tabela} ADD COLUMN ${coluna} ${definicao}`);
 }
 
-// --- Sprint V: exclusao logica de achados ---
 adicionarColunaSeNaoExistir('achados', 'excluido_em', 'TEXT');
 
-// --- Controle de edição concorrente: `versao` aumenta a cada alteração do achado (PUT envia a versão que o usuário viu) ---
+// `versao` detecta edição concorrente: o PUT envia a versão que o usuário viu.
 adicionarColunaSeNaoExistir('achados', 'versao', 'INTEGER NOT NULL DEFAULT 1');
 
-// --- Órgão removido logicamente (quando todos os seus achados já estão excluídos) ---
+// Órgão é removido logicamente quando todos os seus achados já estão excluídos.
 adicionarColunaSeNaoExistir('orgaos', 'excluido_em', 'TEXT');
 
-// --- Sprint V: perfil de acesso ('auditor' por padrao; o primeiro usuario e 'admin') ---
+// Perfil padrão: 'auditor'.
 adicionarColunaSeNaoExistir('usuarios', 'perfil', "TEXT NOT NULL DEFAULT 'auditor'");
-// Bancos antigos: se ainda nao ha nenhum admin, o primeiro usuario cadastrado vira admin
+// Bancos antigos sem admin: o primeiro usuário cadastrado é promovido.
 db.exec(`
   UPDATE usuarios SET perfil = 'admin'
   WHERE id = (SELECT MIN(id) FROM usuarios)
     AND NOT EXISTS (SELECT 1 FROM usuarios WHERE perfil = 'admin');
 `);
 
-// --- Sprint V: recomendacao da IA (editavel pelo auditor) ---
 adicionarColunaSeNaoExistir('achados', 'recomendacao', 'TEXT');
 
-// --- Sprint V: metricas de uso da IA (explicabilidade) ---
-// Sprint VI: novos tipos (importacao, pergunta, relatorio) e a coluna `detalhe` (JSON com concordância, confiança etc.)
 const TIPOS_IA = ['recomendacao', 'padroes', 'severidade', 'prazo', 'importacao', 'pergunta', 'relatorio'];
 const TIPOS_IA_SQL = TIPOS_IA.map((t) => `'${t}'`).join(', ');
 db.exec(`
@@ -115,8 +104,7 @@ db.exec(`
   );
 `);
 
-// --- Sprint V: historico de edicoes de achados (padrao Memento) ---
-// Cada linha guarda um snapshot (estado_json) do achado ANTES de uma edicao.
+// Cada linha guarda o estado do achado anterior a uma edição.
 db.exec(`
   CREATE TABLE IF NOT EXISTS achados_historico (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -130,8 +118,7 @@ db.exec(`
   );
 `);
 
-// Migracao: bancos criados antes de um tipo de uso novo (severidade sugerida, prazo, importacao...) tem um CHECK que nao
-// aceita o tipo. SQLite nao altera CHECK, entao a tabela e recriada (dados preservados, idempotente).
+// O SQLite não altera CHECK: para aceitar um tipo novo de uso, a tabela é recriada com os dados preservados.
 const sqlIaUso = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'ia_uso'").get().sql;
 if (!TIPOS_IA.every((tipo) => sqlIaUso.includes(`'${tipo}'`)) || !sqlIaUso.includes('detalhe')) {
   const colunasAntigas = db.prepare('PRAGMA table_info(ia_uso)').all().map((c) => c.name);
@@ -164,7 +151,6 @@ if (!TIPOS_IA.every((tipo) => sqlIaUso.includes(`'${tipo}'`)) || !sqlIaUso.inclu
   }
 }
 
-// --- Achados semelhantes: embedding (vetor em JSON) de cada achado ---
 db.exec(`
   CREATE TABLE IF NOT EXISTS achados_embedding (
     achado_id INTEGER PRIMARY KEY,
@@ -175,7 +161,6 @@ db.exec(`
   );
 `);
 
-// --- Auditoria: quem fez o que e quando (criar, editar, excluir e restaurar achados) ---
 db.exec(`
   CREATE TABLE IF NOT EXISTS auditoria (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -191,7 +176,6 @@ db.exec(`
 `);
 db.exec('CREATE INDEX IF NOT EXISTS idx_auditoria_entidade ON auditoria (entidade, entidade_id);');
 
-// --- Sprint V: planos de ação (1 achado possui N planos); exclusão lógica por `excluido` ---
 db.exec(`
   CREATE TABLE IF NOT EXISTS planos_acao (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -209,8 +193,7 @@ db.exec(`
 `);
 db.exec('CREATE INDEX IF NOT EXISTS idx_planos_achado ON planos_acao (achado_id, excluido);');
 
-// --- Sprint VI: auditorias (programa de auditoria de um órgão). 1 órgão possui N auditorias; 1 auditoria agrupa N achados ---
-// `excluido` é a exclusão lógica; `sem_achados_justificativa` permite concluir uma auditoria sem nenhum achado.
+// `sem_achados_justificativa` permite concluir uma auditoria sem nenhum achado.
 db.exec(`
   CREATE TABLE IF NOT EXISTS auditorias (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -231,7 +214,7 @@ db.exec(`
     FOREIGN KEY (responsavel_id) REFERENCES usuarios(id)
   );
 `);
-// Achados ganham o vínculo opcional com uma auditoria (bancos antigos: os achados existentes ficam sem auditoria)
+// Vínculo opcional: achados de bancos antigos ficam sem auditoria.
 adicionarColunaSeNaoExistir('achados', 'auditoria_id', 'INTEGER REFERENCES auditorias(id)');
 db.exec(`
   CREATE INDEX IF NOT EXISTS idx_auditorias_orgao_status ON auditorias (orgao_id, status);
@@ -239,18 +222,16 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_achados_auditoria ON achados (auditoria_id);
 `);
 
-// --- Regras de negócio: SLA, data de resolução e motivo das mudanças de status ---
 adicionarColunaSeNaoExistir('achados', 'prazo_limite', 'TEXT');
 adicionarColunaSeNaoExistir('achados', 'resolvido_em', 'TEXT');
 adicionarColunaSeNaoExistir('auditoria', 'motivo', 'TEXT');
-// Bancos existentes: preenche o prazo limite (dia da abertura em Fortaleza + SLA) e a data de resolução
+// Bancos antigos: prazo limite = dia da abertura em Fortaleza + SLA.
 const { CONFIG } = require('./services/regras');
 Object.entries(CONFIG.slaDias).forEach(([severidade, dias]) => {
   db.prepare("UPDATE achados SET prazo_limite = date(criado_em, '-3 hours', ?) WHERE prazo_limite IS NULL AND severidade = ?")
     .run(`+${dias} days`, severidade);
 });
 db.exec("UPDATE achados SET resolvido_em = COALESCE(atualizado_em, criado_em) WHERE resolvido_em IS NULL AND status = 'Implementado';");
-// Índices dos campos filtrados e ordenados
 db.exec(`
   CREATE INDEX IF NOT EXISTS idx_achados_orgao_status ON achados (orgao_id, status);
   CREATE INDEX IF NOT EXISTS idx_achados_status_prazo ON achados (status, prazo_limite);
@@ -258,9 +239,8 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_planos_status_prazo ON planos_acao (status, prazo);
 `);
 
-// --- Integridade dos enums das tabelas antigas ---
-// O SQLite não permite acrescentar CHECK a uma tabela existente; gatilhos fazem o mesmo papel sem recriá-la
-// (valem para inserções e alterações; dados já gravados não são tocados). Recriados para acompanhar o domínio.
+// O SQLite não acrescenta CHECK a tabela existente; gatilhos validam os enums nas novas gravações.
+// São recriados para acompanhar o domínio.
 const { SEVERIDADES, STATUS, TIPOS_ORGAO, PERFIS } = require('./services/dominio');
 [['achados', 'severidade', SEVERIDADES], ['achados', 'status', STATUS], ['orgaos', 'tipo', TIPOS_ORGAO], ['usuarios', 'perfil', PERFIS]]
   .forEach(([tabela, coluna, valores]) => {
@@ -273,8 +253,7 @@ const { SEVERIDADES, STATUS, TIPOS_ORGAO, PERFIS } = require('./services/dominio
     });
   });
 
-// --- Sprint V: views usadas pelo dashboard e pelas listagens ---
-// Recriadas a cada inicializacao (nao guardam dados, entao e seguro e idempotente).
+// As views não guardam dados, então podem ser recriadas a cada inicialização.
 db.exec('DROP VIEW IF EXISTS vw_achados_detalhados;');
 db.exec(`
   CREATE VIEW vw_achados_detalhados AS
@@ -301,5 +280,5 @@ db.exec(`
   GROUP BY o.id;
 `);
 
-db.TIPOS_IA = TIPOS_IA; // tipos de uso da IA aceitos em ia_uso (usado pela tela de qualidade)
+db.TIPOS_IA = TIPOS_IA;
 module.exports = db;

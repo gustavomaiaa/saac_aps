@@ -1,9 +1,7 @@
-// services/validacao.js — validação central de entrada (tipos, tamanhos, enums e IDs).
-// Todas as funções lançam ErroValidacao (HTTP 400, mensagem em português) e devolvem valores já normalizados.
 const { ErroValidacao } = require('../middleware/erros');
 const { SEVERIDADES, STATUS, TIPOS_ORGAO, AREAS, STATUS_PLANO, STATUS_AUDITORIA } = require('./dominio');
 
-// Limites documentados (README, seção "Limites de entrada")
+// Limites documentados no README, seção "Limites de entrada".
 const LIMITES = {
   titulo: { min: 5, max: 200 },
   descricao: { min: 1, max: 4000 },
@@ -26,7 +24,6 @@ const LIMITES = {
 const RE_CONTROLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Corpo JSON precisa ser um objeto (não null, array ou texto)
 function corpoJson(req) {
   const corpo = req.body;
   if (corpo === undefined) return {};
@@ -36,15 +33,12 @@ function corpoJson(req) {
   return corpo;
 }
 
-// Campos obrigatórios presentes (não undefined/null/"")
 function exigir(corpo, campos, mensagem) {
   if (campos.some((c) => corpo[c] === undefined || corpo[c] === null || corpo[c] === '')) {
     throw new ErroValidacao(mensagem);
   }
 }
 
-// Texto: tipo string, sem caracteres de controle, tamanho dentro do limite (após trim).
-// `rotulo` entra na mensagem (ex.: "O título").
 function texto(valor, rotulo, { min = 1, max, multilinha = false } = {}) {
   if (typeof valor !== 'string') throw new ErroValidacao(`${rotulo} deve ser um texto.`);
   const t = valor.trim();
@@ -60,7 +54,7 @@ function texto(valor, rotulo, { min = 1, max, multilinha = false } = {}) {
   return t;
 }
 
-// Inteiro positivo vindo do corpo (número inteiro ou texto só com dígitos). Booleanos, objetos e arrays são recusados.
+// Aceita número ou texto só com dígitos; booleanos, objetos e arrays são recusados.
 function inteiroPositivo(valor, rotulo) {
   if (typeof valor === 'number' && Number.isSafeInteger(valor) && valor > 0) return valor;
   if (typeof valor === 'string' && /^[1-9]\d{0,15}$/.test(valor.trim())) {
@@ -70,13 +64,12 @@ function inteiroPositivo(valor, rotulo) {
   throw new ErroValidacao(`${rotulo} inválido (informe um número inteiro positivo).`);
 }
 
-// ID de rota (/:id)
 function idParam(valor) {
   if (typeof valor === 'string' && /^[1-9]\d{0,15}$/.test(valor) && Number.isSafeInteger(Number(valor))) return Number(valor);
   throw new ErroValidacao('ID inválido (informe um número inteiro positivo).');
 }
 
-// Parâmetro de query (sempre string; arrays/objetos virados por `?a=1&a=2` ou `a[]=1` são recusados)
+// `?a=1&a=2` e `a[]=1` chegam como array ou objeto, por isso a checagem de tipo.
 function inteiroQuery(valor, nome) {
   if (typeof valor === 'string' && /^[1-9]\d{0,9}$/.test(valor)) return Number(valor);
   throw new ErroValidacao(`Parâmetro "${nome}" inválido (informe um número inteiro positivo).`);
@@ -97,14 +90,12 @@ function opcao(valor, lista, mensagemBase) {
   return valor;
 }
 
-// pagina/limite: inteiros positivos; limite acima do máximo é limitado a 100
 function paginacao(query) {
   const pagina = query.pagina === undefined ? 1 : inteiroQuery(query.pagina, 'pagina');
   const limite = query.limite === undefined ? 10 : inteiroQuery(query.limite, 'limite');
   return { pagina, limite: Math.min(limite, LIMITES.paginaLimiteMax) };
 }
 
-// Filtros da listagem/CSV de achados: devolve só os que foram informados, já validados
 function filtrosAchados(query) {
   const f = {};
   if (query.orgao_id !== undefined) f.orgao_id = inteiroQuery(query.orgao_id, 'orgao_id');
@@ -120,7 +111,7 @@ function filtrosAchados(query) {
   return f;
 }
 
-// Recomendação opcional: undefined = "não enviada" (preserva o valor atual); vazio vira null
+// undefined preserva o valor atual; vazio vira null.
 function recomendacaoOpcional(valor) {
   if (valor === undefined) return undefined;
   if (valor === null) return null;
@@ -128,7 +119,6 @@ function recomendacaoOpcional(valor) {
   return t || null;
 }
 
-// Corpo de achado (POST/PUT). No PUT o status é obrigatório; `versao` é opcional (controle de conflito).
 function validarAchado(corpo, { statusObrigatorio }) {
   const dados = {
     titulo: texto(corpo.titulo, 'O título', LIMITES.titulo),
@@ -137,7 +127,7 @@ function validarAchado(corpo, { statusObrigatorio }) {
     orgao_id: inteiroPositivo(corpo.orgao_id, 'Órgão'),
     recomendacao: recomendacaoOpcional(corpo.recomendacao),
   };
-  // Sprint VI: vínculo opcional com uma auditoria (undefined = não enviado, preserva; null/"" = desvincular)
+  // undefined preserva o vínculo; null ou "" desvincula.
   if (corpo.auditoria_id !== undefined) {
     dados.auditoria_id = corpo.auditoria_id === null || corpo.auditoria_id === '' ? null : inteiroPositivo(corpo.auditoria_id, 'Auditoria');
   }
@@ -150,7 +140,7 @@ function validarAchado(corpo, { statusObrigatorio }) {
   return dados;
 }
 
-// Data de calendário no formato AAAA-MM-DD (recusa datas inexistentes como 2026-02-30)
+// Recusa datas inexistentes, como 2026-02-30.
 function dataIso(valor, rotulo) {
   if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
     throw new ErroValidacao(`${rotulo} deve estar no formato AAAA-MM-DD.`);
@@ -162,7 +152,6 @@ function dataIso(valor, rotulo) {
   return valor;
 }
 
-// Corpo de plano de ação (POST/PUT). No PUT o status é obrigatório; `versao` é opcional (controle de conflito).
 function validarPlano(corpo, { statusObrigatorio }) {
   const dados = {
     descricao: texto(corpo.descricao, 'A descrição do plano', { ...LIMITES.planoDescricao, multilinha: true }),
@@ -178,8 +167,7 @@ function validarPlano(corpo, { statusObrigatorio }) {
   return dados;
 }
 
-// Corpo de auditoria (POST/PUT). Na criação o status é sempre "Planejada"; no PUT ele é opcional (mudança de estado, com
-// `motivo`). `versao` é opcional (controle de conflito). Valida as regras de entrada; as regras de negócio ficam em regrasAuditoria.
+// Na criação o status é sempre "Planejada". As regras de negócio ficam em regrasAuditoria.
 function validarAuditoria(corpo, { criacao }) {
   const dados = {
     titulo: texto(corpo.titulo, 'O título', LIMITES.tituloAuditoria),
@@ -202,7 +190,6 @@ function validarAuditoria(corpo, { criacao }) {
   return dados;
 }
 
-// Filtros da listagem de auditorias
 function filtrosAuditorias(query) {
   const f = {};
   if (query.orgao_id !== undefined) f.orgao_id = inteiroQuery(query.orgao_id, 'orgao_id');
@@ -228,7 +215,7 @@ function email(valor) {
   return e;
 }
 
-// Senha: texto (sem trim), mínimo de caracteres e máximo de 72 bytes (limite do bcrypt)
+// Sem trim; o máximo é de 72 bytes por causa do bcrypt.
 function senha(valor) {
   if (typeof valor !== 'string') throw new ErroValidacao('A senha deve ser um texto.');
   if (valor.length < LIMITES.senha.min) throw new ErroValidacao(`A senha deve ter pelo menos ${LIMITES.senha.min} caracteres.`);

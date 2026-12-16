@@ -1,6 +1,5 @@
-// services/padroes.js — fatos interpretados (calculados em JS) e validação da resposta da IA.
-// Modelos pequenos comparam números de forma errada; por isso a comparação é feita aqui, e a IA
-// só redige observações sobre FATOS PRONTOS. Linhas que citam números fora dos fatos são descartadas.
+// Modelos pequenos erram ao comparar números: a comparação é feita aqui e a IA só redige.
+// Linhas com números fora dos fatos são descartadas.
 
 const MSG_SEM_INTERPRETACAO = 'A IA não conseguiu interpretar com segurança; veja os fatos acima.';
 
@@ -8,7 +7,6 @@ const pct = (n, total) => (total > 0 ? Math.round((n / total) * 100) : 0);
 const ordenar = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'));
 const unir = (nomes) => (nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0]);
 
-// Frase sobre o item mais (ou menos) frequente, tratando empates
 function fraseExtremo(itens, total, maior, singular, plural, generoF) {
   const alvo = maior ? Math.max(...itens.map((i) => i[1])) : Math.min(...itens.map((i) => i[1]));
   const nomes = itens.filter((i) => i[1] === alvo).map((i) => i[0]);
@@ -21,8 +19,7 @@ function fraseExtremo(itens, total, maior, singular, plural, generoF) {
   return `${art} ${singular} ${adj} frequente é ${nomes[0]}, com ${alvo} de ${total} achados (${pct(alvo, total)}%).`;
 }
 
-// Devolve a lista de frases (sem numeração) a partir das estatísticas
-// Devolve { fatos, meta }: meta indica onde estão os fatos de meses/reincidentes e se os meses estão empatados
+// meta indica onde estão os fatos de meses e reincidentes e se os meses estão empatados.
 function montarFatosEMeta(e) {
   const t = e.total_achados;
   const fatos = [`O total de achados cadastrados é ${t}.`];
@@ -87,27 +84,24 @@ const semRefs = (linha) => linha.replace(RE_REFS, ' ');
 const RE_ACAO = /^\s*(?:[-*•]\s*)?\**\s*Ação prioritária\s*\**\s*:/i;
 const RE_ROTULO = /^\s*(?:[-*•]\s*|\d+[.)]\s*)?\**\s*(Risco|Concentra[çc][ãa]o|Tend[êe]ncia)\s*\**\s*[:\-–]/i;
 const RE_TENDENCIA = /^\s*(?:[-*•]\s*|\d+[.)]\s*)?\**\s*Tend[êe]ncia\s*\**\s*[:\-–]/i;
-// Linha cortada pelo limite de tokens (num_predict) não termina em pontuação (ou numa citação [n] ao final)
+// Linha cortada por num_predict não termina em pontuação nem em citação [n].
 const RE_FIM_COMPLETO = /(?:[.!?…]|\])["')»*]*\.?$/;
 
-// ---------- Regras determinísticas de vocabulário (status, severidade, variação) ----------
 const STATUS_VALIDOS = ['Em aberto', 'Em análise', 'Implementado', 'Rejeitado'];
 const SEVERIDADES_VALIDAS = ['Crítico', 'Alto', 'Médio', 'Baixo'];
 
 const semAcento = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-// Formas válidas de severidade (com flexão de gênero: Alta, Média, Baixa, Crítica)
+// Inclui a flexão de gênero: Alta, Média, Baixa, Crítica.
 const SEVERIDADES_FLEXIONADAS = new Set(['critico', 'critica', 'alto', 'alta', 'medio', 'media', 'baixo', 'baixa']);
 const STATUS_VALIDOS_NORM = new Set(STATUS_VALIDOS.map(semAcento));
 
-// Status que NÃO existem no sistema (sinônimos comuns que o modelo inventa)
+// Sinônimos de status que o modelo inventa.
 const RE_STATUS_INVALIDO = /\b(resolvid[oa]s?|fechad[oa]s?|conclu[ií]d[oa]s?|pendentes?|finalizad[oa]s?|encerrad[oa]s?|cancelad[oa]s?|arquivad[oa]s?|solucionad[oa]s?|reaberto[s]?|aprovad[oa]s?|em andamento|em progresso|em tratamento|em execu[cç][aã]o)\b/i;
-// Severidades que NÃO existem no sistema
 const RE_SEVERIDADE_INVALIDA = /\b(gravissim[oa]s?|grave[s]?|moderad[oa]s?|leve[s]?|urgentes?|extrem[oa]s?|sever[oa]s?|altissim[oa]s?|muito (?:alt[oa]|baix[oa]|grave)|irrelevantes?|insignificantes?|catastr[oó]fic[oa]s?)\b/i;
-// Valor entre aspas logo após as palavras "status" ou "severidade": status "X" / severidade "X"
+// Valor entre aspas logo após "status" ou "severidade".
 const RE_VALOR_CITADO = /\b(status|severidades?)\s*[:=]?\s*["“'‘]([^"”'’]+)["”'’]/gi;
 
-// Devolve o motivo (string) se a linha cita status/severidade inexistentes; senão null
 function vocabularioInvalido(linha) {
   const t = semAcento(semRefs(linha));
   for (const m of t.matchAll(new RegExp(RE_VALOR_CITADO.source, 'gi'))) {
@@ -124,11 +118,11 @@ function vocabularioInvalido(linha) {
   return null;
 }
 
-// Palavras de variação temporal que não podem ser usadas quando os meses estão empatados
+// Palavras de variação temporal, proibidas quando os meses estão empatados.
 const RE_VARIACAO = /\b(aumentar|aumentando|aumento|aumentou|crescer|crescimento|crescente|cresceu|queda|cair|diminuir|diminuicao|diminuiu|reduzir|reducao|subir|subida|tendencia de)\b/;
 const temVariacao = (linha) => RE_VARIACAO.test(semAcento(linha));
 
-// Frases fixas geradas em JS (sempre ligadas a um fato real)
+// Frases fixas, sempre ligadas a um fato real.
 function fraseTendenciaUniforme(meta) {
   return `Tendência: Os achados estão distribuídos de forma uniforme entre os meses com mais registros [${meta.idxMeses}].`;
 }
@@ -138,12 +132,11 @@ function fraseAcaoFixa(meta) {
     : 'Ação prioritária: Manter o acompanhamento periódico dos achados cadastrados [1].';
 }
 
-// Palavras "de conteúdo" de um texto (minúsculas, sem acento, sem números nem citações)
 function palavras(texto) {
   return semAcento(semRefs(texto)).replace(/[^a-z\s]/g, ' ').split(/\s+/).filter((p) => p.length > 2);
 }
 
-// A linha é "cópia quase idêntica" de algum fato? (≥ 80% das palavras da linha aparecem no mesmo fato)
+// É cópia se 80% ou mais das palavras da linha aparecem num mesmo fato.
 function copiaDeFato(linha, fatos) {
   const w = palavras(linha.replace(RE_ROTULO, '').replace(RE_ACAO, ''));
   if (w.length < 4) return false;
@@ -153,11 +146,7 @@ function copiaDeFato(linha, fatos) {
   });
 }
 
-// Valida a resposta da IA contra os fatos. Devolve { linhas, descartadas, substituidas, interpretado, analise }.
-// Uma observação só é aceita se: cita ao menos um [n] existente, não traz números fora dos fatos, não cita
-// status/severidade inexistentes, não é cópia dos fatos e não foi cortada. Regras especiais:
-//  - Tendência com meses empatados: a linha do modelo é substituída por uma frase fixa (sem palavras de variação);
-//  - Ação prioritária descartada: substituída por uma ação fixa baseada nos órgãos reincidentes.
+// Com meses empatados, a Tendência vira frase fixa; Ação prioritária inválida vira uma ação fixa.
 // Com menos de 2 observações úteis, vale o fallback.
 function validarAnalise(texto, fatos, meta = {}) {
   const permitidos = new Set(fatos.flatMap(numeros));
@@ -181,7 +170,7 @@ function validarAnalise(texto, fatos, meta = {}) {
       if (aceitavel(linha)) acao = limpa; else { acaoDescartada = true; descartadas += 1; }
       return;
     }
-    // Tendência com meses empatados: não há variação a interpretar -> frase fixa no lugar da linha do modelo
+    // Com os meses empatados não há variação a interpretar.
     if (RE_TENDENCIA.test(linha) && meta.mesesEmpatados && meta.idxMeses) {
       validas.push(fraseTendenciaUniforme(meta));
       substituidas += 1;

@@ -1,6 +1,4 @@
-// middleware/limiteTaxa.js — limite de requisições por janela de tempo (em memória, sem dependência extra).
-// Conta TODAS as requisições da chave (IP, usuário...) e responde 429 com Retry-After ao exceder o máximo.
-// As entradas expiradas são removidas periodicamente (o mapa não cresce sem limite).
+// Em memória; entradas expiradas são removidas para o mapa não crescer sem limite.
 
 const valorDe = (x) => (typeof x === 'function' ? x() : x);
 
@@ -9,8 +7,7 @@ function numeroEnv(nome, padrao) {
   return Number.isFinite(n) && n > 0 ? n : padrao;
 }
 
-// config: { max, janelaMs, chave(req), mensagem({max, minutos, segundos}) } — max e janelaMs podem ser funções
-// (lidas a cada requisição, para respeitar variáveis de ambiente alteradas em tempo de execução)
+// max e janelaMs podem ser funções, lidas a cada requisição para respeitar mudanças no ambiente.
 function criarLimitador({ max, janelaMs, chave, mensagem }) {
   const contagens = new Map(); // chave -> { n, inicio }
 
@@ -47,9 +44,6 @@ function criarLimitador({ max, janelaMs, chave, mensagem }) {
   return middleware;
 }
 
-// --- Limites usados pela aplicação (todos configuráveis por variável de ambiente) ---
-
-// Cadastro: por IP (padrão 10 tentativas por hora)
 const limitarCadastro = criarLimitador({
   max: () => numeroEnv('CADASTRO_LIMITE_POR_HORA', 10),
   janelaMs: 60 * 60 * 1000,
@@ -57,7 +51,6 @@ const limitarCadastro = criarLimitador({
   mensagem: ({ max, minutos }) => `Muitas tentativas de cadastro deste endereço (limite de ${max} por hora). Tente novamente em ${minutos} minuto(s).`,
 });
 
-// IA que gera texto (recomendação, severidade, padrões): por USUÁRIO (padrão 10 por minuto)
 const limitarIAGeracao = criarLimitador({
   max: () => numeroEnv('IA_LIMITE_POR_MINUTO', 10),
   janelaMs: 60 * 1000,
@@ -65,7 +58,7 @@ const limitarIAGeracao = criarLimitador({
   mensagem: ({ max, segundos }) => `Limite de uso da IA atingido (${max} por minuto). Tente novamente em ${segundos} s.`,
 });
 
-// IA de achados semelhantes (consulta enquanto o usuário digita): por USUÁRIO (padrão 30 por minuto)
+// Limite maior: a consulta dispara enquanto o usuário digita.
 const limitarIASemelhantes = criarLimitador({
   max: () => numeroEnv('IA_LIMITE_SEMELHANTES_POR_MINUTO', 30),
   janelaMs: 60 * 1000,

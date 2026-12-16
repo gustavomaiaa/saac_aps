@@ -1,5 +1,4 @@
-// services/relogio.js — "data atual" injetável. Toda regra que depende de hoje passa por aqui, para que os
-// testes fixem o relógio com definirRelogio().
+// Relógio injetável, para os testes fixarem a data atual.
 const { FUSO } = require('./tempo');
 
 let fonte = () => new Date();
@@ -7,12 +6,12 @@ let fonte = () => new Date();
 const definirRelogio = (fn) => { fonte = fn || (() => new Date()); };
 const agora = () => fonte();
 
-// Instante atual no formato gravado pelo SQLite (UTC): 'AAAA-MM-DD HH:MM:SS'
+// Formato do SQLite, em UTC: 'AAAA-MM-DD HH:MM:SS'.
 const agoraSql = () => agora().toISOString().slice(0, 19).replace('T', ' ');
 
 const formatadorDia = new Intl.DateTimeFormat('sv-SE', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' });
 
-// Dia de calendário em America/Fortaleza ('AAAA-MM-DD') de um instante UTC gravado no banco (ou de agora)
+// Dia em America/Fortaleza: depois das 21h locais, o dia em UTC já é o seguinte.
 function dia(utc) {
   const instante = utc ? new Date(`${String(utc).replace(' ', 'T').replace(/Z$/, '')}Z`) : agora();
   return formatadorDia.format(instante);

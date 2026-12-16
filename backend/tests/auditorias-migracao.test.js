@@ -1,4 +1,4 @@
-// Sprint VI: um banco da Sprint V (sem auditorias, sem achados.auditoria_id, ia_uso com CHECK antigo) é migrado sem perder dados.
+// Banco de uma versão anterior, sem auditorias e com o CHECK antigo em ia_uso, migra sem perder dados.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');

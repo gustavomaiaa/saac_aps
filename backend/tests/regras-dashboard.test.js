@@ -1,4 +1,3 @@
-// Indicadores do dashboard conferidos com um conjunto de dados conhecido (relógio fixado).
 const h = require('./helpers');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');

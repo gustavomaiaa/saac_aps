@@ -1,6 +1,4 @@
-// routes/iaImportacao.js — importar achados de um relatório de auditoria com IA local (Sprint VI, item B).
-//   POST /api/ia/importar            → analisa o texto e devolve CANDIDATOS (nada é gravado)
-//   POST /api/ia/importar/confirmar  → grava SOMENTE os candidatos que o auditor revisou e selecionou (transação)
+// A análise não grava nada; só os candidatos confirmados pelo auditor são gravados, em transação.
 const express = require('express');
 const db = require('../db');
 const autenticarToken = require('../middleware/auth');
@@ -24,7 +22,6 @@ function responder(res, erro, contexto) {
   return tratarErro(res, erro, contexto, 'Erro interno ao importar o relatório.');
 }
 
-// A auditoria que recebe os achados: precisa existir e não estar encerrada
 function auditoriaDestino(id) {
   const aud = db.prepare('SELECT id, orgao_id, titulo, status FROM auditorias WHERE id = ? AND excluido = 0').get(id);
   if (!aud) throw new ErroValidacao('Auditoria informada não existe.');
@@ -82,7 +79,7 @@ router.post('/confirmar', asyncHandler(async (req, res) => {
     if (uso.resultado !== 'pendente') throw new ErroRegra('Esta análise já foi decidida (gravada ou descartada). Analise o relatório novamente para importar de novo.');
     if (JSON.parse(uso.detalhe || '{}').auditoria_id !== aud.id) throw new ErroValidacao('Esta análise foi feita para outra auditoria.');
 
-    // Mesma validação central do cadastro manual, item a item, ANTES de gravar qualquer coisa
+    // Todos os itens são validados antes da primeira gravação.
     const dados = corpo.achados.map((a, i) => {
       if (!a || typeof a !== 'object') throw new ErroValidacao(`Achado ${i + 1}: formato inválido.`);
       try {

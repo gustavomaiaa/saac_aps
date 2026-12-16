@@ -1,6 +1,5 @@
-// services/regrasAuditoria.js — regras de negócio das Auditorias (funções puras, sem banco).
-// Estados: Planejada → Em execução → Concluída; Planejada ou Em execução → Cancelada (com justificativa);
-// Concluída e Cancelada são finais: só um administrador reabre (volta para "Em execução"), sempre com motivo.
+// Planejada → Em execução → Concluída; Planejada ou Em execução → Cancelada (com justificativa).
+// Só um admin reabre Concluída ou Cancelada, sempre com motivo.
 const { ErroValidacao, ErroRegra } = require('../middleware/erros');
 const regras = require('./regras');
 
@@ -15,14 +14,10 @@ const DESTINO_REABERTURA = 'Em execução';
 
 const estaEncerrada = (status) => FINAIS.includes(status);
 
-// Estados para onde essa pessoa pode mover a auditoria (finais: só administrador, e só para reabrir)
 const transicoesPermitidas = (status, perfil) => (estaEncerrada(status)
   ? (perfil === 'admin' ? [DESTINO_REABERTURA] : [])
   : TRANSICOES[status] || []);
 
-// Valida a mudança de status e devolve o motivo normalizado (ou null).
-// ErroRegra (409) para transição inválida ou conclusão sem os requisitos; ErroValidacao (400) para motivo ausente.
-// `contexto` = { perfil, totalAchados, semAchadosJustificativa, criticosSemPlano }
 function validarTransicao(de, para, { motivo, perfil, totalAchados = 0, semAchadosJustificativa = null, criticosSemPlano = 0 } = {}) {
   if (de === para) return null;
   if (motivo !== undefined && motivo !== null && typeof motivo !== 'string') throw new ErroValidacao('O motivo deve ser um texto.');
@@ -60,7 +55,7 @@ function validarTransicao(de, para, { motivo, perfil, totalAchados = 0, semAchad
   return texto || null;
 }
 
-// Um achado só entra na auditoria do mesmo órgão, e só enquanto ela não estiver encerrada.
+// Só entram achados do mesmo órgão, e só enquanto a auditoria não estiver encerrada.
 function validarVinculo(auditoria, orgaoDoAchado) {
   if (estaEncerrada(auditoria.status)) {
     throw new ErroRegra(`Não é possível vincular achados: a auditoria está "${auditoria.status}".`);

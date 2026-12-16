@@ -1,5 +1,3 @@
-// Sprint VI — item B: importar achados de um relatório com IA local (Ollama falso): validação em código, revisão humana,
-// gravação em transação e nada salvo sem confirmação.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -11,7 +9,6 @@ const auditoriaSvc = require('../services/auditoria');
 
 const RELATORIO = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'ia', 'exemplo_relatorio.txt'), 'utf8');
 
-// ---------- funções puras ----------
 test('normalizar: sem acento, sem pontuação/aspas e espaços colapsados', () => {
   assert.strictEqual(imp.normalizar('  Contratação “Emergencial” —  nº 12/2024! '), 'contratacao emergencial nº 12 2024');
 });
@@ -90,7 +87,6 @@ test('repetidos: mesmo trecho ou título quase igual → só o primeiro fica', (
   assert.match(descartados[0].motivo, /^repetido/);
 });
 
-// ---------- ponta a ponta com Ollama falso ----------
 const ACHADOS_DO_TEXTO = [
   ['Fracionamento', 'Fracionamento de despesas para evitar licitação', 'Material de escritório dividido em 14 dispensas com o mesmo fornecedor, somando R$ 480.000,00.', 'Alto', 'dividiu a compra de material de escritório em 14 dispensas de licitação ao longo de 2025'],
   ['sem fiscal designado', 'Contratos de serviços sem fiscal designado', 'Doze contratos vigentes sem fiscal e sem atesto da execução.', 'Alto', 'Nenhum deles possui fiscal formalmente designado'],
@@ -140,7 +136,7 @@ before(async () => {
     titulo: 'Auditoria 2025 da Prefeitura', escopo: 'Compras, contratos, pessoal e transparência', periodo_inicio: '2025-01-01', periodo_fim: '2025-12-31',
     orgao_id: orgao.id, responsavel_id: ana.usuario.id } })).corpo.auditoria;
   await h.req('PUT', `/auditorias/${auditoria.id}`, { token: ana.token, body: { ...auditoria, status: 'Em execução', versao: auditoria.versao } });
-  // achado já cadastrado muito parecido com o do fracionamento (para marcar possível duplicata)
+  // Achado parecido com o do fracionamento, para marcar possível duplicata.
   existente = await h.novoAchado(ana.token, orgao.id, { titulo: 'Compras fracionadas em licitação', descricao: 'Compra de material dividida em dispensas de licitação sem licitação regular.' });
   assert.ok(await esperar(() => h.db.prepare('SELECT COUNT(*) n FROM achados_embedding WHERE achado_id = ?').get(existente.id).n === 1));
 });

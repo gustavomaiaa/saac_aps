@@ -30,7 +30,6 @@ test('recomendação: sucesso devolve texto, modelo, tempo e base utilizada', as
   assert.strictEqual(typeof r.corpo.tempo_ms, 'number');
   assert.deepStrictEqual(Object.keys(r.corpo.base_utilizada).sort(),
     ['descricao', 'orgao_nome', 'orgao_tipo', 'severidade', 'titulo']);
-  // a requisição enviada ao Ollama segue o contrato pedido
   const enviada = ollama.requisicoes.filter((q) => q.url === '/api/generate').pop().corpo;
   assert.strictEqual(enviada.stream, false);
   assert.strictEqual(enviada.options.temperature, 0.3);
@@ -86,7 +85,6 @@ test('status informa disponibilidade e modelo instalado', async () => {
   process.env.OLLAMA_MODEL = 'llama3.2:3b';
 });
 
-// Prepara 3 achados (1 Crítico, 2 Alto) no mesmo órgão e devolve a chamada a /ia/padroes
 const ultimaRequisicao = () => ollama.requisicoes.filter((q) => q.url === '/api/generate').pop().corpo;
 
 test('padrões: 400 sem achados; com achados calcula estatísticas e fatos em JS e chama a IA', async () => {
@@ -104,14 +102,12 @@ test('padrões: 400 sem achados; com achados calcula estatísticas e fatos em JS
   assert.strictEqual(r.corpo.estatisticas.em_aberto, 3);
   assert.ok(r.corpo.modelo && r.corpo.tempo_ms >= 0);
 
-  // fatos já interpretados (a comparação de números é feita em JS)
   assert.ok(r.corpo.fatos.includes('A severidade mais frequente é Alto, com 2 de 3 achados (67%).'));
   assert.ok(r.corpo.fatos.includes('A severidade menos frequente é Crítico, com 1 de 3 achados (33%).'));
   assert.ok(r.corpo.fatos.some((f) => /Ranking de severidades.*Alto \(2\), Crítico \(1\)/.test(f)));
   assert.ok(r.corpo.fatos.some((f) => /Prefeitura X \(Prefeitura\) com 3 achados/.test(f)));
   assert.ok(r.corpo.fatos.some((f) => /Achados com status "Em aberto": 3 de 3 \(100%\)/.test(f)));
 
-  // prompt e opções enviados ao modelo
   const enviada = ultimaRequisicao();
   assert.strictEqual(enviada.options.temperature, 0.2);
   assert.strictEqual(enviada.options.num_predict, 400);

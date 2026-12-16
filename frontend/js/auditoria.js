@@ -1,4 +1,3 @@
-// auditoria.js — detalhe da Auditoria: indicadores, achados vinculados, mudança de estado, linha do tempo, CSV e relatório
 document.getElementById('menu').innerHTML = montarMenu('auditorias.html');
 
 const ID = new URLSearchParams(window.location.search).get('id');
@@ -62,7 +61,7 @@ function mostrar(a) {
     cartao(i.planos_vencidos, 'Planos vencidos'),
   ].join('');
 
-  // Botões de estado: só as transições que o servidor permite para o perfil de quem está logado
+  // Mostra só as transições que o servidor permite para o perfil logado.
   document.getElementById('botoes-estado').innerHTML = a.transicoes_permitidas.map((destino) => {
     const reabrir = ENCERRADA(a.status);
     const rotulo = reabrir ? 'Reabrir (administrador)' : ROTULO_BOTAO[destino];
@@ -102,7 +101,6 @@ async function carregar() {
   }
 }
 
-// --- Mudança de estado ---
 function abrirEstado(destino) {
   estadoDestino = destino;
   const reabrir = ENCERRADA(auditoria.status);
@@ -153,7 +151,6 @@ document.getElementById('btn-confirmar-estado').addEventListener('click', async 
   }
 });
 
-// --- Vincular / desvincular achados ---
 async function desvincular(achadoId) {
   const r = await api(`/auditorias/${auditoria.id}/achados/${achadoId}`, { method: 'DELETE' });
   if (!r.ok) { mostrarAlerta(r.dados.erro || 'Não foi possível desvincular.'); return; }
@@ -186,7 +183,7 @@ document.getElementById('btn-confirmar-vincular').addEventListener('click', asyn
   mostrar(r.dados.auditoria);
 });
 
-// --- CSV (precisa do token, então baixa via fetch) ---
+// O CSV exige o token, por isso é baixado via fetch.
 document.getElementById('btn-csv').addEventListener('click', async () => {
   try {
     const resposta = await fetch(`${API_URL}/auditorias/${encodeURIComponent(ID)}/exportar.csv`, { headers: headersAutenticados() });

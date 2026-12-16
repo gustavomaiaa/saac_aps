@@ -1,8 +1,4 @@
-// services/classificador.js — classificador HÍBRIDO de severidade (Sprint VI).
-// Princípios: o código faz o que é contagem/votação/validação; o modelo só INTERPRETA o texto.
-//   1) k vizinhos mais próximos (embeddings + cosseno) entre os achados já classificados → exemplos dinâmicos e voto ponderado;
-//   2) o LLM recebe critérios + os exemplos e devolve {severidade, justificativa, confianca} (JSON Schema);
-//   3) o código valida a saída, compara com o voto dos vizinhos e calcula a confiança final.
+// O modelo só interpreta o texto; votação, validação e cálculo da confiança ficam no código.
 const { SEVERIDADES } = require('./dominio');
 const { cosseno } = require('./vetores');
 const filtroIA = require('./filtroIA');
@@ -10,9 +6,7 @@ const { textoCriterios } = require('./criteriosSeveridade');
 
 const K_VIZINHOS = 5;
 
-// IA_MODO_SEVERIDADE: "llm" (padrão: a severidade vem do LLM puro; os achados parecidos aparecem só como apoio, sem influenciar
-// a decisão nem a confiança) ou "hibrido" (os vizinhos entram no prompt como exemplos e a concordância define a confiança).
-// Decisão baseada no benchmark (docs/ia/AVALIACAO.md): o híbrido não superou o LLM puro.
+// O padrão é llm porque o híbrido não o superou no benchmark (docs/ia/AVALIACAO.md).
 const MODOS_SEVERIDADE = ['llm', 'hibrido'];
 function modoSeveridade(env = process.env) {
   const bruto = env.IA_MODO_SEVERIDADE;
@@ -24,7 +18,6 @@ function modoSeveridade(env = process.env) {
 const CONFIANCA_MODELO = ['alta', 'media', 'baixa'];
 const ORDEM = { 'Baixo': 0, 'Médio': 1, 'Alto': 2, 'Crítico': 3 };
 
-// JSON Schema da saída do modelo (Ollama "structured outputs")
 const SCHEMA_SEVERIDADE = {
   type: 'object',
   properties: {
@@ -35,9 +28,7 @@ const SCHEMA_SEVERIDADE = {
   required: ['severidade', 'justificativa', 'confianca'],
 };
 
-// --- kNN e voto ponderado (funções puras) ---
-
-// Os k itens mais parecidos com `vetor`. `corpus`: [{ id, vetor, severidade, ... }]. Empate de similaridade: menor id primeiro.
+// Empate de similaridade: menor id primeiro.
 function vizinhosMaisProximos(vetor, corpus, { k = K_VIZINHOS, excluirId } = {}) {
   return corpus
     .filter((item) => excluirId === undefined || excluirId === null || item.id !== Number(excluirId))
@@ -47,8 +38,7 @@ function vizinhosMaisProximos(vetor, corpus, { k = K_VIZINHOS, excluirId } = {})
     .slice(0, k);
 }
 
-// Voto ponderado pela similaridade: cada vizinho vota na própria severidade com peso = similaridade.
-// Devolve { severidade, pontuacoes } — pontuações normalizadas (somam 1). Empate de pontuação: vence o vizinho mais próximo.
+// Cada vizinho vota com peso igual à similaridade. Empate: vence o vizinho mais próximo.
 function votoPonderado(vizinhos) {
   if (!vizinhos.length) return null;
   const soma = {};
@@ -63,11 +53,9 @@ function votoPonderado(vizinhos) {
   return { severidade, pontuacoes };
 }
 
-// --- Prompt ---
-
 const limitar = (texto, max) => (texto.length > max ? `${texto.slice(0, max - 1).trimEnd()}…` : texto);
 
-// vizinhos = [] → classificação só com os critérios (modo "LLM puro", usado também na avaliação)
+// vizinhos = [] classifica só com os critérios (modo LLM puro).
 function promptClassificacao(titulo, descricao, vizinhos = []) {
   const d = filtroIA.neutralizarDelimitador;
   const exemplos = vizinhos.map((v, i) => [
@@ -95,9 +83,7 @@ function promptClassificacao(titulo, descricao, vizinhos = []) {
   ].join('\n');
 }
 
-// --- Validação da saída do modelo ---
-
-// { severidade, justificativa, confianca_modelo, justificativa_omitida } ou null se a severidade for inválida/ausente
+// null se a severidade for inválida ou ausente.
 function interpretarSaida(texto, textoDoAchado) {
   let obj = null;
   try { obj = JSON.parse(texto); } catch (e) {
@@ -108,7 +94,7 @@ function interpretarSaida(texto, textoDoAchado) {
   const severidade = typeof obj.severidade === 'string' ? obj.severidade.trim() : '';
   if (!SEVERIDADES.includes(severidade)) return null;
 
-  // Justificativa: no máximo 2 frases, sem leis/artigos e sem números ausentes do texto do achado
+  // No máximo 2 frases, sem leis, artigos nem números ausentes do texto do achado.
   let justificativa = typeof obj.justificativa === 'string' ? obj.justificativa.trim() : '';
   justificativa = justificativa.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
   let omitida = false;
@@ -122,9 +108,7 @@ function interpretarSaida(texto, textoDoAchado) {
   return { severidade, justificativa, confianca_modelo: CONFIANCA_MODELO.includes(conf) ? conf : 'media', justificativa_omitida: omitida };
 }
 
-// --- Combinação final ---
-
-// llm = { severidade, ... } ; knn = { severidade, pontuacoes } ou null (sem achados parecidos)
+// knn é null quando não há achados parecidos.
 function combinar(llm, knn) {
   if (!knn) {
     return {
@@ -143,7 +127,7 @@ function combinar(llm, knn) {
   };
 }
 
-// Pontos de distância entre duas severidades (0 a 3): usado no erro ordinal da avaliação
+// Distância entre severidades (0 a 3), usada no erro ordinal da avaliação.
 const distanciaOrdinal = (a, b) => Math.abs(ORDEM[a] - ORDEM[b]);
 
 module.exports = {

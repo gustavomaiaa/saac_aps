@@ -1,10 +1,8 @@
-// dashboard.js — indicadores reais vindos de GET /api/dashboard
 document.getElementById('menu').innerHTML = montarMenu('dashboard.html');
 
 const COR_SEVERIDADE = { 'Crítico': 'var(--vermelho)', 'Alto': 'var(--laranja)', 'Médio': 'var(--amarelo)', 'Baixo': 'var(--verde)' };
 const COR_STATUS = { 'Em aberto': '#2563eb', 'Em análise': '#ca8a04', 'Implementado': '#16a34a', 'Rejeitado': '#dc2626' };
 
-// Barras horizontais em CSS puro. itens: [{ rotulo, valor, cor }]
 function barras(itens) {
   if (itens.length === 0 || itens.every((i) => i.valor === 0)) return '<div class="vazio">Sem dados para exibir.</div>';
   const maximo = Math.max(1, ...itens.map((i) => i.valor));
@@ -19,7 +17,6 @@ function barras(itens) {
 const NOMES_MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const rotuloMes = (mes) => `${NOMES_MES[Number(mes.slice(5)) - 1]}/${mes.slice(2, 4)}`;
 
-// Barras agrupadas (abertos e resolvidos) com legenda, dica ao passar o mouse e visão em tabela
 function graficoMeses(meses) {
   if (!meses.length) return '<div class="vazio">Sem dados para exibir.</div>';
   const maximo = Math.max(1, ...meses.flatMap((m) => [m.abertos, m.resolvidos]));
@@ -78,7 +75,6 @@ async function carregarUsuario() {
   }
 }
 
-// --- IA local: análise de padrões e métricas ---
 function listaObj(obj) {
   const itens = Object.entries(obj);
   return itens.length ? itens.map(([k, v]) => `${esc(k)}: ${v}`).join('<br>') : '—';

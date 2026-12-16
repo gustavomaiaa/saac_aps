@@ -1,4 +1,3 @@
-// bcrypt assíncrono, limite de cadastro (por IP), limite de IA (por usuário) e bloqueio de login por IP + e-mail
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const bcrypt = require('bcryptjs');
@@ -25,7 +24,6 @@ const cadastrar = (extra = {}) => {
   });
 };
 
-// ---------------- bcrypt assíncrono ----------------
 test('cadastro simultâneo no banco vazio: exatamente 1 admin (hash assíncrono não abre corrida no perfil)', async () => {
   const rs = await Promise.all(Array.from({ length: 6 }, () => cadastrar()));
   assert.ok(rs.every((r) => r.status === 201), rs.map((r) => r.status).join());
@@ -57,7 +55,6 @@ test('e-mail duplicado em cadastros simultâneos: um 201 e os demais 409 (nunca 
   assert.ok(rs.filter((r) => r.status !== 201).every((r) => r.status === 409), rs.map((r) => r.status).join());
 });
 
-// ---------------- Limite de cadastro (por IP) ----------------
 test('cadastro: após o limite por hora do IP responde 429 claro (com Retry-After), mesmo com convite válido', async () => {
   process.env.CADASTRO_LIMITE_POR_HORA = String(tentativasCadastro + 2); // mais 2 tentativas permitidas
   try {
@@ -78,7 +75,6 @@ test('cadastro: após o limite por hora do IP responde 429 claro (com Retry-Afte
   assert.strictEqual((await cadastrar()).status, 201, 'com o limite normal volta a funcionar');
 });
 
-// ---------------- Limite de IA (por usuário) ----------------
 test('IA: limite por usuário — 429 com mensagem clara; outro usuário e as demais rotas não são afetados', async () => {
   const A = await h.novoUsuario('Usuario A');
   const B = await h.novoUsuario('Usuario B');
@@ -132,7 +128,6 @@ test('limitador genérico: a janela expira e o contador recomeça; entradas dist
   assert.strictEqual(await chamar('a'), 200, 'janela expirou');
 });
 
-// ---------------- Login: bloqueio por IP + e-mail ----------------
 const login = (email, senha) => h.req('POST', '/auth/login', { body: { email, senha } });
 
 test('login: 5 falhas bloqueiam aquele e-mail naquele IP (429) — outros e-mails não são afetados', async () => {

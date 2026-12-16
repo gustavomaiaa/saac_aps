@@ -1,4 +1,3 @@
-// Migração de um banco no schema anterior (sem as colunas das regras) e banco de demonstração.
 // Sempre em arquivos temporários; o Ollama aponta para uma porta fechada.
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -12,7 +11,7 @@ const BACKEND = path.join(__dirname, '..');
 const temporario = (nome) => path.join(os.tmpdir(), `saac_${nome}_${process.pid}.db`);
 const apagar = (arquivo) => ['', '-wal', '-shm', '-journal'].forEach((s) => fs.rmSync(arquivo + s, { force: true }));
 
-// Executa um trecho em outro processo, com o banco indicado, e devolve o JSON impresso na última linha
+// Roda em outro processo, com o banco indicado, e devolve o JSON da última linha impressa.
 function executar(arquivo, trecho) {
   const env = { ...process.env, SAAC_DB_PATH: arquivo, OLLAMA_URL: 'http://127.0.0.1:1', JWT_SECRET: 'segredo-de-teste-da-migracao' };
   const r = spawnSync(process.execPath, ['-e', trecho], { cwd: BACKEND, env, encoding: 'utf8' });

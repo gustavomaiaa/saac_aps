@@ -1,4 +1,3 @@
-// importar.js — importar achados de um relatório com IA local: analisar → revisar (aceitar/editar/descartar) → gravar
 document.getElementById('menu').innerHTML = montarMenu('importar.html');
 
 const LIMITE = 40000;

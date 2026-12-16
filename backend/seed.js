@@ -1,7 +1,5 @@
-// seed.js — dados de demonstração (npm run seed)
-// Cria 1 usuário admin, 4 órgãos, 12 achados, planos de ação e 3 auditorias (Em execução, Concluída e Planejada), com datas relativas a hoje para que a demonstração
-// sempre tenha achado atrasado, perto do vencimento, planos parciais e um órgão em cada classe de risco.
-// Pode ser executado mais de uma vez: se o usuário de demonstração já existir, nada é duplicado.
+// As datas são relativas a hoje, para sempre haver achado atrasado e perto do vencimento.
+// Idempotente: se o usuário de demonstração já existe, nada é duplicado.
 require('dotenv').config();
 const bcrypt = require('bcryptjs');
 const db = require('./db');
@@ -25,14 +23,13 @@ const orgaosDemo = [
   { nome: 'Câmara Municipal de Vila Nova', tipo: 'Câmara Municipal' },
 ];
 
-// Data e hora (UTC, formato do SQLite) de `dias` atrás
+// UTC, no formato do SQLite.
 const ha = (dias) => `${relogio.somarDias(relogio.hoje(), -dias)} 13:00:00`;
-// Dia (AAAA-MM-DD) daqui a `dias` (negativo = já passou)
+// AAAA-MM-DD daqui a `dias`; negativo = já passou.
 const em = (dias) => relogio.somarDias(relogio.hoje(), dias);
 
 // [órgão, título, descrição, severidade, status, recomendação, aberto há N dias, { resolvidoHa, motivo, planos }]
 // plano: [descrição, responsável, criado há N dias, prazo em N dias, status]
-// Resultado esperado: Prefeitura em Alto risco, Saúde em Médio risco, Autarquia e Câmara em Baixo risco.
 const achadosDemo = [
   [0, 'Licitação sem documentação adequada', 'Três processos licitatórios foram conduzidos sem parecer jurídico e sem ata de abertura das propostas.', 'Crítico', 'Em aberto', null, 40],
   [0, 'Contratos sem designação de fiscal', 'Contratos de prestação de serviços vigentes não possuem fiscal formalmente designado.', 'Alto', 'Em análise', 'Designar formalmente fiscais de contrato e registrar o acompanhamento da execução.', 20, {
@@ -66,9 +63,8 @@ const achadosDemo = [
   [3, 'Verbas indenizatórias sem prestação de contas', 'Verbas pagas a parlamentares sem a respectiva prestação de contas.', 'Alto', 'Em aberto', null, 45],
 ];
 
-// Auditorias: [órgão, título, escopo, início (há N dias), fim (há N dias), estado, índices dos achados vinculados]
-// Todas com achados do mesmo órgão; a concluída não tem Crítico "Em aberto" sem plano. A "Em execução" ainda tem um
-// Crítico sem plano, então a demonstração mostra o bloqueio da conclusão.
+// [órgão, título, escopo, início há N dias, fim há N dias, estado, índices dos achados vinculados]
+// A auditoria em execução tem um Crítico sem plano, para mostrar o bloqueio da conclusão.
 const auditoriasDemo = [
   [0, 'Auditoria de contratos e licitações 2025', 'Licitações, contratos e pagamentos da Prefeitura no exercício de 2025.', 120, 10, 'Em execução', [0, 1, 2, 3, 4]],
   [1, 'Auditoria da gestão de medicamentos', 'Estoque, validade e escalas de plantão da Secretaria de Saúde.', 90, 15, 'Concluída', [5, 6, 7, 8]],
@@ -82,7 +78,7 @@ try {
   ).run('Administrador Demo', EMAIL_DEMO, bcrypt.hashSync(SENHA_DEMO, 10), 'Compliance');
   const usuarioId = Number(usuario.lastInsertRowid);
 
-  // Trilha de auditoria com a data em que cada ação "aconteceu"
+  // Trilha com a data simulada de cada ação.
   const auditar = (dados, quando) => {
     auditoria.registrar({ usuarioId, ...dados });
     db.prepare('UPDATE auditoria SET criado_em = ? WHERE id = last_insert_rowid()').run(quando);
@@ -117,7 +113,7 @@ try {
       auditar({ acao: 'editar', entidadeId: achadoId, antes: estado, depois: { ...estado, status }, motivo: extra.motivo }, mudouEm);
     }
   });
-  // Auditorias (Sprint VI) com os achados já criados (os índices seguem a ordem de achadosDemo)
+  // Os índices seguem a ordem de achadosDemo.
   const idsAchados = db.prepare('SELECT id FROM achados ORDER BY id').all().map((r) => r.id);
   auditoriasDemo.forEach(([indice, titulo, escopo, inicio, fim, estado, vinculados]) => {
     const dadosAud = { orgao_id: idsOrgaos[indice], titulo, escopo, periodo_inicio: em(-inicio), periodo_fim: em(-fim), responsavel_id: usuarioId };
@@ -151,7 +147,7 @@ try {
 console.log('✅ Dados de demonstração criados: 1 usuário admin, 4 órgãos, 12 achados, planos de ação e 3 auditorias.');
 console.log(`   Login: ${EMAIL_DEMO}  |  Senha: ${SENHA_DEMO}`);
 
-// Embeddings para "achados semelhantes" (opcional: exige Ollama + nomic-embed-text)
+// Opcional: exige Ollama com nomic-embed-text.
 semelhantes.reindexar().then((r) => {
   if (r.erro) console.log(`ℹ️  Embeddings não gerados (${r.erro}). Depois de iniciar o Ollama, rode: npm run embeddings`);
   else console.log(`✅ Embeddings gerados para ${r.gerados} achados.`);

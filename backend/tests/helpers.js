@@ -1,15 +1,14 @@
-// tests/helpers.js — ambiente de teste: banco em memoria + servidor Express em porta aleatoria.
-// Deve ser o PRIMEIRO require dos arquivos de teste (define as variaveis de ambiente antes do app).
+// Deve ser o primeiro require dos testes: define as variáveis de ambiente antes de o app carregar.
 process.env.SAAC_DB_PATH = ':memory:';
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'segredo_de_teste';
 process.env.CODIGO_CONVITE = 'convite-de-teste';
-// Limites de taxa folgados por padrão nos testes (os testes de limite os reduzem explicitamente)
+// Os testes de limite reduzem estes valores explicitamente.
 process.env.CADASTRO_LIMITE_POR_HORA = '100000';
 process.env.IA_LIMITE_POR_MINUTO = '100000';
 process.env.IA_LIMITE_SEMELHANTES_POR_MINUTO = '100000';
 process.env.OLLAMA_TIMEOUT_MS = process.env.OLLAMA_TIMEOUT_MS || '2000';
-// Nunca falar com o Ollama real nos testes: por padrão aponta para uma porta sem ninguém escutando
+// Porta sem servidor, para os testes não falarem com o Ollama real.
 process.env.OLLAMA_URL = 'http://127.0.0.1:1';
 
 const app = require('../server');
@@ -28,19 +27,17 @@ async function encerrar() {
   await new Promise((resolve) => servidor.close(resolve));
 }
 
-// Faz uma requisicao JSON. Devolve { status, corpo, texto, headers }.
 async function req(metodo, caminho, { token, body } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   const resposta = await fetch(`${base}${caminho}`, { method: metodo, headers, body: body ? JSON.stringify(body) : undefined });
-  // ignoreBOM: preserva o BOM do CSV para que os testes possam verificá-lo
+  // ignoreBOM preserva o BOM do CSV, que os testes verificam.
   const texto = new TextDecoder('utf-8', { ignoreBOM: true }).decode(await resposta.arrayBuffer());
   let corpo = null;
   try { corpo = JSON.parse(texto); } catch (e) { corpo = null; }
   return { status: resposta.status, corpo, texto, headers: resposta.headers };
 }
 
-// Cadastra um usuario novo e devolve { token, usuario }
 async function novoUsuario(nome = 'Usuario Teste') {
   contador += 1;
   const r = await req('POST', '/auth/cadastro', {
@@ -64,7 +61,7 @@ async function novoAchado(token, orgaoId, extra = {}) {
 
 const urlBase = () => base;
 
-// Muda só o status de um achado pela API (devolve a resposta, para também testar bloqueios)
+// Devolve a resposta inteira, para também testar bloqueios.
 async function mudarStatus(token, id, status, extra = {}) {
   const { achado } = (await req('GET', `/achados/${id}`, { token })).corpo;
   const { titulo, descricao, severidade, orgao_id } = achado;

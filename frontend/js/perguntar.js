@@ -1,4 +1,3 @@
-// perguntar.js — "Pergunte ao SAAC": chat que mostra a resposta, as fontes numeradas e as consultas executadas
 document.getElementById('menu').innerHTML = montarMenu('perguntar.html');
 
 const $ = (id) => document.getElementById(id);
@@ -21,7 +20,7 @@ function bolha(classe, html) {
   return div;
 }
 
-// Troca [1] por um selo que aponta para a fonte; o texto já foi escapado
+// O texto já foi escapado antes da troca de [n] pelos selos.
 const comReferencias = (texto) => esc(texto).replace(/\[(\d+)\]/g, '<sup class="chat-ref">[$1]</sup>');
 
 function fontesHtml(fontes) {

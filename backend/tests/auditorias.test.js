@@ -1,4 +1,3 @@
-// Sprint VI — item N: Auditorias (CRUD, máquina de estados, regras de vínculo, permissões, indicadores, trilha).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const h = require('./helpers');
@@ -19,7 +18,7 @@ const corpo = (extra = {}) => ({
 });
 const criar = async (token = ana.token, extra = {}) => (await h.req('POST', '/auditorias', { token, body: corpo(extra) })).corpo.auditoria;
 const obter = async (id, token = admin.token) => (await h.req('GET', `/auditorias/${id}`, { token })).corpo.auditoria;
-// Edita só o status (o PUT é completo: reaproveita os campos atuais)
+// O PUT é completo, por isso reaproveita os campos atuais.
 const mudar = (a, status, extra = {}, token = ana.token) => h.req('PUT', `/auditorias/${a.id}`, {
   token, body: { titulo: a.titulo, escopo: a.escopo, periodo_inicio: a.periodo_inicio, periodo_fim: a.periodo_fim, orgao_id: a.orgao_id,
     responsavel_id: a.responsavel_id, versao: a.versao, status, ...extra },
@@ -116,7 +115,6 @@ test('máquina de estados: Planejada → Em execução → Concluída (com justi
   assert.strictEqual(emExecucao.status, 200);
   assert.strictEqual(emExecucao.corpo.auditoria.status, 'Em execução');
   assert.deepStrictEqual(emExecucao.corpo.auditoria.transicoes_permitidas, ['Concluída', 'Cancelada']);
-  // sem achados e sem justificativa: não conclui
   const semJust = await mudar(emExecucao.corpo.auditoria, 'Concluída');
   assert.strictEqual(semJust.status, 409);
   assert.match(semJust.corpo.erro, /sem achados/i);
@@ -163,7 +161,7 @@ test('estados finais congelam os dados; só o administrador reabre (com motivo),
   const reaberta = await mudar(c, 'Em execução', { motivo: 'Reaberta por decisão da chefia' }, admin.token);
   assert.strictEqual(reaberta.status, 200);
   assert.strictEqual(reaberta.corpo.auditoria.status, 'Em execução');
-  // mesmo vale para uma auditoria concluída: o auditor nem vê a reabertura nas transições permitidas
+  // O auditor nem vê a reabertura nas transições permitidas.
   const d = await criar();
   const e = (await mudar(d, 'Em execução')).corpo.auditoria;
   const conc = (await mudar(e, 'Concluída', { sem_achados_justificativa: 'Sem irregularidades no período.' })).corpo.auditoria;
@@ -276,7 +274,6 @@ test('indicadores calculados em SQL: total, severidade, % resolvidos, atrasados,
   assert.strictEqual(ind.atrasados, 1);
   assert.strictEqual(ind.planos_vencidos, 1);
   assert.ok(ind.risco_medio > 0);
-  // o resumo da lista traz o total e os abertos
   const linha = (await h.req('GET', '/auditorias?limite=100', { token: ana.token })).corpo.dados.find((x) => x.id === a.id);
   assert.strictEqual(linha.total_achados, 4);
   assert.strictEqual(linha.achados_abertos, 3);
@@ -297,7 +294,6 @@ test('achados: filtro por auditoria (id e "sem"), coluna Auditoria no CSV e vín
   assert.strictEqual((await h.req('GET', '/achados?auditoria_id=abc', { token: ana.token })).status, 400);
   const csv = await h.req('GET', `/achados/exportar.csv?auditoria_id=${a.id}`, { token: ana.token });
   assert.match(csv.texto, /Auditoria do filtro\r\n$/);
-  // vincular pelo PUT e desvincular com null
   const put = (auditoria_id) => h.req('PUT', `/achados/${solto.id}`, {
     token: ana.token, body: { titulo: solto.titulo, descricao: solto.descricao, severidade: solto.severidade, orgao_id: orgao.id, status: 'Em aberto', auditoria_id },
   });
@@ -334,7 +330,7 @@ test('trocar o órgão da auditoria com achados vinculados → 409; sem achados 
 test('desfazer um achado não leva o achado vinculado para órgão diferente do da auditoria', async () => {
   const a = await criar();
   const achado = await h.novoAchado(ana.token, orgao.id, { titulo: 'Achado com histórico' });
-  // edita o órgão antes de vincular (gera versão anterior com o órgão antigo)
+  // Editar antes de vincular gera uma versão anterior com o órgão antigo.
   const mover = await h.req('PUT', `/achados/${achado.id}`, {
     token: ana.token, body: { titulo: achado.titulo, descricao: achado.descricao, severidade: achado.severidade, orgao_id: outroOrgao.id, status: 'Em aberto' },
   });
@@ -361,7 +357,7 @@ test('excluir: só admin (auditor recebe 403); exclusão lógica que DESVINCULA 
   const vivo = (await h.req('GET', `/achados/${achado.id}`, { token: ana.token })).corpo.achado;
   assert.strictEqual(vivo.auditoria_id, null);
   const linha = h.db.prepare('SELECT excluido FROM auditorias WHERE id = ?').get(a.id);
-  assert.strictEqual(linha.excluido, 1); // o registro foi preservado
+  assert.strictEqual(linha.excluido, 1);
   const trilha = h.db.prepare("SELECT acao FROM auditoria WHERE entidade = 'auditoria' AND entidade_id = ? ORDER BY id").all(a.id).map((t) => t.acao);
   assert.ok(trilha.includes('excluir'));
 });

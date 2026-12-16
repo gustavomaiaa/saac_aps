@@ -1,4 +1,3 @@
-// Auditoria final (B4): a busca por texto ignora acento, cedilha, til e maiúsculas/minúsculas.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const h = require('./helpers');
@@ -66,7 +65,6 @@ test('% e _ continuam sendo buscados literalmente', async () => {
 });
 
 test('filtros, paginação e CSV continuam coerentes com a busca sem acento', async () => {
-  // combinação com outros filtros
   assert.strictEqual((await buscar('saude', '&severidade=Alto')).total, 1);
   assert.strictEqual((await buscar('saude', '&severidade=Crítico')).total, 0);
   assert.strictEqual((await buscar('saude', `&orgao_id=${orgao.id}`)).total, 1);
@@ -77,9 +75,7 @@ test('filtros, paginação e CSV continuam coerentes com a busca sem acento', as
   assert.strictEqual(p1.dados.length, 2);
   const p3 = await buscar('a', '&limite=2&pagina=3');
   assert.strictEqual(p3.dados.length, 2);
-  // sem q a listagem é a mesma de antes
   assert.strictEqual((await h.req('GET', '/achados', { token })).corpo.total, 6);
-  // CSV com o mesmo filtro tem as mesmas linhas da listagem
   const csv = await h.req('GET', `/achados/exportar.csv?q=${encodeURIComponent('LICITACAO')}`, { token });
   assert.strictEqual(csv.status, 200);
   assert.match(csv.texto, /Licitação sem documentação adequada/);

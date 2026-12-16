@@ -1,4 +1,3 @@
-// routes/ia.js — recursos de IA local (Ollama): recomendação, análise de padrões, status e métricas
 const express = require('express');
 const db = require('../db');
 const autenticarToken = require('../middleware/auth');
@@ -24,7 +23,6 @@ router.use(autenticarToken);
 
 const SEVERIDADES_VALIDAS = SEVERIDADES;
 
-// Responde erros de IA com o status HTTP correto (503/504/502); qualquer outro vira 500
 function responderErro(res, erro, contexto) {
   if (erro instanceof ErroValidacao) {
     return res.status(400).json({ sucesso: false, erro: erro.message });
@@ -41,14 +39,13 @@ router.get('/status', asyncHandler(async (req, res) => {
   return res.status(200).json({ sucesso: true, ...estado });
 }));
 
-// Recurso 1 — recomendação automática para um achado
 router.post('/recomendacao', limitarIAGeracao, asyncHandler(async (req, res) => {
   let base_utilizada;
   let achado_id;
   try {
     const corpo = v.corpoJson(req);
     v.exigir(corpo, ['titulo', 'descricao', 'severidade', 'orgao_nome'], 'Título, descrição, severidade e órgão (nome e tipo) são obrigatórios.');
-    // Exatamente os campos que serao enviados ao modelo
+    // Só estes campos vão ao modelo.
     base_utilizada = {
       titulo: v.texto(corpo.titulo, 'O título', { max: 200 }),
       descricao: v.texto(corpo.descricao, 'A descrição', { max: 4000, multilinha: true }),
@@ -64,7 +61,7 @@ router.post('/recomendacao', limitarIAGeracao, asyncHandler(async (req, res) => 
   try {
     const r = await ia.gerar(ia.promptRecomendacao(base_utilizada));
     const idAchado = achado_id && db.prepare('SELECT id FROM achados WHERE id = ?').get(achado_id) ? achado_id : null;
-    // Mesmo filtro da severidade: sem lei/artigo/decreto e sem números que o achado não contenha (senão, mensagem padrão)
+    // Recusa lei, artigo, decreto ou número que o achado não contenha.
     const textoBase = [base_utilizada.titulo, base_utilizada.descricao, base_utilizada.orgao_nome, base_utilizada.orgao_tipo || ''].join(' ');
     let recomendacao = r.texto;
     let substituida = false;
@@ -85,14 +82,8 @@ router.post('/recomendacao', limitarIAGeracao, asyncHandler(async (req, res) => 
   }
 }));
 
-// --- Severidade sugerida ---
-
-// Classificador de severidade (Sprint VI). IA_MODO_SEVERIDADE escolhe o modo:
-//   "llm" (padrão, conforme o benchmark): a severidade vem do LLM puro (critérios, sem exemplos); os achados parecidos só aparecem
-//     como apoio (evidencias) e NÃO influenciam a decisão nem a confiança (confianca, concordancia, alerta e knn vêm nulos);
-//   "hibrido": kNN por embeddings + LLM com exemplos dinâmicos; o código compara os dois e calcula a confiança final.
-// O contrato anterior (severidade, justificativa, modelo, tempo_ms, base_utilizada, uso_id) continua; os campos novos são
-// confianca, concordancia, alerta, knn, evidencias, modo e confianca_modelo.
+// No modo llm os achados parecidos são só apoio visual; no híbrido eles entram no prompt
+// e o código calcula a confiança comparando o LLM com o kNN.
 router.post('/severidade', limitarIAGeracao, asyncHandler(async (req, res) => {
   let base_utilizada;
   let achadoId = null;
@@ -110,7 +101,7 @@ router.post('/severidade', limitarIAGeracao, asyncHandler(async (req, res) => {
   try {
     const modoConfigurado = classificador.modoSeveridade();
     const hibrido = modoConfigurado === 'hibrido';
-    // 1) vizinhos: no modo híbrido entram no prompt; no modo llm servem só de apoio visual. Sem embeddings, segue só com o modelo
+    // Sem embeddings, segue só com o modelo.
     let vizinhos = [];
     let tempoEmbedding = 0;
     let avisoEmbedding = null;
@@ -124,7 +115,6 @@ router.post('/severidade', limitarIAGeracao, asyncHandler(async (req, res) => {
     }
     const knn = hibrido ? classificador.votoPonderado(vizinhos) : null;
 
-    // 2) LLM com os critérios (e, no modo híbrido, os vizinhos como exemplos); saída estruturada (JSON Schema)
     const r = await ia.gerar(classificador.promptClassificacao(base_utilizada.titulo, base_utilizada.descricao, hibrido ? vizinhos : []),
       { temperature: 0.1, num_predict: 250, schema: classificador.SCHEMA_SEVERIDADE });
     const llm = classificador.interpretarSaida(r.texto, `${base_utilizada.titulo} ${base_utilizada.descricao}`);
@@ -135,7 +125,6 @@ router.post('/severidade', limitarIAGeracao, asyncHandler(async (req, res) => {
       });
     }
 
-    // 3) severidade do LLM; no modo híbrido o código compara com o kNN e calcula a confiança final
     const final = hibrido ? classificador.combinar(llm, knn)
       : { severidade: llm.severidade, concordancia: null, confianca: null, alerta: null, aviso_base: null };
     const evidencias = vizinhos.map((n) => ({
@@ -174,9 +163,7 @@ router.post('/severidade', limitarIAGeracao, asyncHandler(async (req, res) => {
   }
 }));
 
-// --- Prazo sugerido para um plano de ação ---
-
-// Extrai o número de dias do texto do modelo; null se não for um inteiro entre 1 e o SLA da severidade
+// null se não for um inteiro entre 1 e o SLA da severidade.
 function interpretarPrazo(texto, maximo) {
   let obj = null;
   try { obj = JSON.parse(texto); } catch (e) {
@@ -187,7 +174,7 @@ function interpretarPrazo(texto, maximo) {
   return Number.isInteger(dias) && dias >= 1 && dias <= maximo ? dias : null;
 }
 
-// A IA só sugere: o código confere se o prazo cabe no SLA do achado; se não couber, usa o padrão (o próprio SLA)
+// Se o prazo sugerido não couber no SLA, usa o próprio SLA.
 router.post('/prazo-plano', limitarIAGeracao, asyncHandler(async (req, res) => {
   try {
     const corpo = v.corpoJson(req);
@@ -222,7 +209,6 @@ router.post('/prazo-plano', limitarIAGeracao, asyncHandler(async (req, res) => {
   }
 }));
 
-// --- Achados semelhantes (embeddings + cosseno) ---
 router.get('/semelhantes', limitarIASemelhantes, asyncHandler(async (req, res) => {
   try {
     v.exigir(req.query, ['titulo', 'descricao'], 'Título e descrição são obrigatórios.');
@@ -237,7 +223,7 @@ router.get('/semelhantes', limitarIASemelhantes, asyncHandler(async (req, res) =
   }
 }));
 
-// Estatísticas calculadas por SQL (sem IA) — são elas que vão para o modelo
+// As estatísticas são calculadas por SQL; o modelo só as interpreta.
 function calcularEstatisticas() {
   const mapa = (linhas) => Object.fromEntries(linhas.map((l) => [l.chave, l.total]));
   const total = db.prepare('SELECT COUNT(*) AS total FROM vw_achados_detalhados').get().total;
@@ -257,17 +243,15 @@ function calcularEstatisticas() {
   };
 }
 
-// Recurso 2 — análise de padrões
 router.get('/padroes', limitarIAGeracao, asyncHandler(async (req, res) => {
   try {
     const estatisticas = calcularEstatisticas();
     if (estatisticas.total_achados === 0) {
       return res.status(400).json({ sucesso: false, erro: 'Não há achados cadastrados para analisar.' });
     }
-    // Os fatos (comparações, rankings, percentuais) são calculados aqui, não pelo modelo
     const { fatos, meta } = padroes.montarFatosEMeta(estatisticas);
     const r = await ia.gerar(ia.promptPadroes(fatos), { temperature: 0.2, num_predict: 400 });
-    // A resposta só é aceita se citar números presentes nos fatos
+    // A resposta só é aceita se citar números presentes nos fatos.
     const validacao = padroes.validarAnalise(r.texto, fatos, meta);
     const usoId = registrarUso({ usuarioId: req.usuario.id, tipo: 'padroes', modelo: r.modelo, tempoMs: r.tempo_ms });
     return res.status(200).json({
@@ -287,7 +271,6 @@ router.get('/padroes', limitarIAGeracao, asyncHandler(async (req, res) => {
   }
 }));
 
-// O frontend informa se o auditor aceitou ou descartou a sugestão
 router.post('/uso/:id/resultado', (req, res) => {
   try {
     const id = v.idParam(req.params.id);
@@ -307,8 +290,7 @@ router.post('/uso/:id/resultado', (req, res) => {
   }
 });
 
-// Resumo executivo de uma auditoria (Sprint VI, item D): fatos do SQL + narrativa curta da IA, validada em código.
-// Se a IA falhar ou for reprovada, a narrativa é um texto fixo montado com os mesmos fatos (nunca devolve 503 por isso).
+// Se a IA falhar ou for reprovada, a narrativa é um texto fixo; por isso não responde 503.
 router.get('/relatorio-auditoria/:id', limitarIAGeracao, asyncHandler(async (req, res) => {
   try {
     const id = v.idParam(req.params.id);
@@ -335,7 +317,6 @@ router.get('/relatorio-auditoria/:id', limitarIAGeracao, asyncHandler(async (req
   }
 }));
 
-// Tela "Qualidade da IA" (somente administrador): aceitação/descarte por tipo de uso, tempos, modelo atual e último benchmark
 router.get('/qualidade', exigirAdmin, asyncHandler(async (req, res) => {
   const estado = await ia.status();
   return res.status(200).json({
@@ -366,7 +347,7 @@ router.get('/metricas', (req, res) => {
       descartadas: m.descartadas,
       pendentes: m.pendentes,
       por_tipo,
-      // taxa sobre as sugestões em que o auditor decidiu (aceitou ou descartou); null se ainda nao ha decisoes
+      // Taxa sobre as sugestões aceitas ou descartadas; null se não há decisões.
       taxa_aceitacao: decididas > 0 ? Math.round((m.aceitas / decididas) * 100) : null,
     });
   } catch (erro) {

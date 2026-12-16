@@ -6,7 +6,7 @@ const { Achado, AchadoMemento, HistoricoAchado } = modulo;
 
 const base = { titulo: 'Titulo original', descricao: 'Descricao', severidade: 'Alto', status: 'Em aberto', orgao_id: 1, recomendacao: null };
 
-// ---------- Unidade: o estado do memento não pode ser lido nem alterado de fora ----------
+// O estado do memento não pode ser lido nem alterado de fora.
 
 test('o módulo não exporta o WeakMap de estados nem o estado', () => {
   assert.deepStrictEqual(Object.keys(modulo).sort(), ['Achado', 'AchadoMemento', 'CAMPOS', 'HistoricoAchado', 'persistencia']);
@@ -38,7 +38,6 @@ test('alterar o achado depois de salvar não muda o que o memento guardou', () =
   achado.restaurar(m);
   assert.strictEqual(achado.resumo().titulo, 'Titulo original');
   assert.strictEqual(achado.resumo().status, 'Em aberto');
-  // restaurar de novo (mesmo memento) continua dando o mesmo estado original
   achado.editar({ titulo: 'Outro' });
   achado.restaurar(m);
   assert.strictEqual(achado.resumo().titulo, 'Titulo original');
@@ -80,8 +79,6 @@ test('Caretaker: pilha, listar() só com rotulo/criadoEm e desfazer() false quan
   assert.strictEqual(historico.desfazer(), false);
 });
 
-// ---------- API: histórico e desfazer persistidos no banco ----------
-
 let token; let orgao;
 before(async () => {
   await h.iniciar();
@@ -112,7 +109,6 @@ test('API: PUT grava snapshot, histórico lista só rotulo/criado_em, desfazer r
   assert.strictEqual(d1.corpo.achado.titulo, 'Titulo editado v2');
   assert.strictEqual(d1.corpo.achado.severidade, 'Crítico');
   assert.strictEqual(d1.corpo.achado.status, 'Em aberto');
-  // gravou no banco
   assert.strictEqual(h.db.prepare('SELECT titulo FROM achados WHERE id = ?').get(achado.id).titulo, 'Titulo editado v2');
 
   const d2 = await h.req('POST', `/achados/${achado.id}/desfazer`, { token });

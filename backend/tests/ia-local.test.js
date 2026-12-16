@@ -1,4 +1,3 @@
-// Sprint VI — IA 100% local: OLLAMA_URL só pode apontar para localhost, 127.0.0.1 ou host.docker.internal.
 const h = require('./helpers');
 const { test } = require('node:test');
 const assert = require('node:assert');

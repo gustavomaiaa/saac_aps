@@ -1,5 +1,4 @@
-// services/criteriosSeveridade.js — critérios usados para classificar a severidade de um achado.
-// Espelho resumido de docs/ia/CRITERIOS_SEVERIDADE.md (um teste confere que os 5 critérios aparecem nos dois lugares).
+// Resumo de docs/ia/CRITERIOS_SEVERIDADE.md; um teste confere que os critérios aparecem nos dois lugares.
 
 const CRITERIOS = [
   { chave: 'valor', nome: 'Valor envolvido', descricao: 'quanto dinheiro público está em jogo (quanto maior e mais relevante para o orçamento do órgão, maior a severidade)' },
@@ -16,7 +15,6 @@ const DEFINICOES = {
   'Baixo': 'falha formal, documental ou de baixo impacto, sem prejuízo financeiro nem efeito sobre o cidadão',
 };
 
-// Texto que entra no prompt
 function textoCriterios() {
   return [
     'Critérios de severidade (avalie cada um):',

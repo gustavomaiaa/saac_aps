@@ -1,5 +1,4 @@
-// routes/auditorias.js — CRUD de Auditorias (Sprint VI): programa de auditoria de um órgão, que agrupa achados.
-// Admin e auditor criam e editam; só o admin exclui (exclusão lógica, os achados são desvinculados, não excluídos).
+// Só o admin exclui. A exclusão é lógica e desvincula os achados, sem excluí-los.
 const express = require('express');
 const db = require('../db');
 const autenticarToken = require('../middleware/auth');
@@ -30,7 +29,7 @@ const SQL_AUDITORIA = `
 const buscar = (id) => db.prepare(`${SQL_AUDITORIA} WHERE au.id = ? AND au.excluido = 0`).get(id);
 const naoEncontrada = (res) => res.status(404).json({ sucesso: false, erro: 'Auditoria não encontrada.' });
 
-// Registra, na trilha, o vínculo/desvínculo de um achado (na auditoria e no achado)
+// O vínculo entra na trilha da auditoria e na do achado.
 const auditarVinculo = (req, auditoriaId, achadoId, de, para) => auditoria.registrarVinculo({ usuarioId: req.usuario.id, auditoriaId, achadoId, de, para });
 
 function validarOrgaoEResponsavel(dados) {
@@ -101,7 +100,7 @@ router.get('/', (req, res) => {
   }
 });
 
-// Usuários que podem responder por uma auditoria (só nome e área: sem e-mail nem perfil)
+// Só nome e área: e-mail e perfil não são expostos.
 router.get('/responsaveis', (req, res) => {
   try {
     const dados = db.prepare('SELECT id, nome, area FROM usuarios ORDER BY nome COLLATE NOCASE').all();
@@ -145,7 +144,7 @@ router.put('/:id', (req, res) => {
     const justificativa = dados.sem_achados_justificativa === undefined ? existente.sem_achados_justificativa : dados.sem_achados_justificativa;
     const camposMudaram = ['titulo', 'escopo', 'periodo_inicio', 'periodo_fim', 'orgao_id', 'responsavel_id']
       .some((c) => dados[c] !== existente[c]) || justificativa !== existente.sem_achados_justificativa;
-    // Estados finais: só a reabertura é possível; os demais campos ficam congelados
+    // Em estado final só a reabertura é aceita.
     if (regrasAud.estaEncerrada(existente.status) && camposMudaram) {
       throw new ErroRegra(`A auditoria está "${existente.status}": reabra-a (administrador) antes de alterar os dados.`);
     }
@@ -180,7 +179,7 @@ router.put('/:id', (req, res) => {
   }
 });
 
-// Exclusão lógica (somente admin): os achados são DESVINCULADOS, nunca excluídos
+// Os achados são desvinculados, não excluídos.
 router.delete('/:id', exigirAdmin, (req, res) => {
   try {
     const id = v.idParam(req.params.id);
@@ -214,7 +213,6 @@ router.delete('/:id', exigirAdmin, (req, res) => {
   }
 });
 
-// Vincula achados (do mesmo órgão) a uma auditoria que ainda não está encerrada
 router.post('/:id/achados', (req, res) => {
   try {
     const id = v.idParam(req.params.id);
@@ -232,7 +230,7 @@ router.post('/:id/achados', (req, res) => {
       for (const achadoId of [...new Set(ids)]) {
         const achado = db.prepare('SELECT id, orgao_id, auditoria_id FROM achados WHERE id = ? AND excluido_em IS NULL').get(achadoId);
         if (!achado) { const e = new ErroRegra(`Achado ${achadoId} não encontrado.`); e.status = 404; throw e; }
-        if (achado.auditoria_id === id) continue; // já vinculado: nada a fazer
+        if (achado.auditoria_id === id) continue;
         regrasAud.validarVinculo(aud, achado.orgao_id);
         if (achado.auditoria_id !== null) {
           throw new ErroRegra(`O achado ${achadoId} já está vinculado a outra auditoria. Desvincule-o antes.`);
@@ -275,7 +273,7 @@ router.delete('/:id/achados/:achadoId', (req, res) => {
   }
 });
 
-// Dados do relatório da auditoria (a tela imprime; o texto narrativo da IA fica em /api/ia/relatorio-auditoria/:id)
+// A narrativa da IA fica em /api/ia/relatorio-auditoria/:id.
 router.get('/:id/relatorio', (req, res) => {
   try {
     const a = detalhar(v.idParam(req.params.id), req.usuario.perfil);

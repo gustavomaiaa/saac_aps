@@ -1,5 +1,3 @@
-// routes/achados.js — CRUD de Achados (Sprint IV)
-// Cada Achado pertence a um Orgao (FK orgao_id) e registra quem o criou.
 const express = require('express');
 const db = require('../db');
 const autenticarToken = require('../middleware/auth');
@@ -20,7 +18,7 @@ const { normalizarBusca } = require('../services/texto');
 const router = express.Router();
 router.use(autenticarToken);
 
-// Regra: so o criador do achado ou um administrador pode editar, excluir e desfazer
+// Só o criador do achado ou um administrador edita, exclui e desfaz.
 function podeModificar(req, achado) {
   return req.usuario.perfil === 'admin' || achado.criado_por_id === req.usuario.id;
 }
@@ -31,8 +29,7 @@ function negarPermissao(res, acao) {
   });
 }
 
-// Grava no banco o estado (campos editáveis) de um achado. O prazo limite acompanha a severidade (contado da
-// abertura) e `resolvidoEm` só existe enquanto o achado está Implementado.
+// O prazo limite segue a severidade, contado da abertura; `resolvidoEm` só existe em Implementado.
 function gravarEstado(existente, estado, resolvidoEm) {
   const prazo = estado.severidade === existente.severidade && existente.prazo_limite
     ? existente.prazo_limite
@@ -44,7 +41,7 @@ function gravarEstado(existente, estado, resolvidoEm) {
     prazo, estado.status === 'Implementado' ? resolvidoEm : null, existente.id);
 }
 
-// Registro de auditoria que levou o achado ao status informado (para o motivo e a data da mudança)
+// O motivo e a data da mudança de status vêm da trilha de auditoria.
 function mudancaPara(achadoId, status) {
   return db.prepare(
     `SELECT motivo, criado_em FROM auditoria
@@ -54,7 +51,6 @@ function mudancaPara(achadoId, status) {
   ).get(achadoId, status, status);
 }
 
-// Achado completo para o detalhe: indicadores + transições possíveis + motivo da situação atual
 function detalhar(id) {
   const achado = consultas.buscarAchado(id);
   if (!achado) return null;
@@ -65,7 +61,6 @@ function detalhar(id) {
   };
 }
 
-// Confere o vínculo de um achado com uma auditoria (existe, é do mesmo órgão, não está encerrada). Devolve a auditoria.
 function auditoriaParaVinculo(auditoriaId, orgaoId) {
   const aud = db.prepare('SELECT id, orgao_id, status FROM auditorias WHERE id = ? AND excluido = 0').get(auditoriaId);
   if (!aud) throw new ErroValidacao('Auditoria informada não existe.');
@@ -82,17 +77,16 @@ router.post('/', (req, res) => {
     const orgao = db.prepare('SELECT id FROM orgaos WHERE id = ? AND excluido_em IS NULL').get(dados.orgao_id);
     if (!orgao) return res.status(400).json({ sucesso: false, erro: 'Órgão informado não existe.' });
 
-    // Um achado nasce aberto: encerrar (Implementado/Rejeitado) só pela máquina de estados
+    // Um achado nasce aberto; encerrar só pela máquina de estados.
     if (!regras.estaAberto(dados.status)) {
       throw new ErroRegra(`Um achado novo só pode começar como ${regras.STATUS_ABERTOS.join(' ou ')}.`);
     }
 
-    // Sprint VI: vínculo opcional com uma auditoria (mesmo órgão, ainda não encerrada)
     const auditoriaId = dados.auditoria_id ?? null;
     if (auditoriaId !== null) auditoriaParaVinculo(auditoriaId, dados.orgao_id);
 
     const achado = detalhar(achadosCrud.inserirAchado(dados, req.usuario.id, { auditoriaId }));
-    semelhantes.atualizarEmbeddingEmSegundoPlano(achado.id); // não bloqueia nem falha se a IA estiver fora
+    semelhantes.atualizarEmbeddingEmSegundoPlano(achado.id); // Não bloqueia nem falha se a IA estiver fora do ar.
 
     return res.status(201).json({ sucesso: true, mensagem: 'Achado cadastrado com sucesso!', achado });
   } catch (erro) {
@@ -100,7 +94,6 @@ router.post('/', (req, res) => {
   }
 });
 
-// Monta o WHERE a partir dos filtros (já validados) da query string (usado na listagem e no CSV)
 function montarFiltros(query) {
   const f = v.filtrosAchados(query);
   const condicoes = [];
@@ -111,7 +104,7 @@ function montarFiltros(query) {
   if (f.auditoria_id === 'sem') condicoes.push('auditoria_id IS NULL');
   else if (f.auditoria_id !== undefined) { condicoes.push('auditoria_id = ?'); parametros.push(f.auditoria_id); }
   if (f.q !== undefined) {
-    // Sem acento e sem diferença de maiúsculas (normalizar_busca, definida em db.js); % e _ são buscados literalmente
+    // % e _ são buscados literalmente.
     const normalizado = db.buscaNormalizada ? normalizarBusca(f.q) : f.q;
     const termo = '%' + normalizado.replace(/[\\%_]/g, '\\$&') + '%';
     const coluna = (nome) => (db.buscaNormalizada ? `normalizar_busca(${nome})` : nome);
@@ -142,8 +135,7 @@ router.get('/', (req, res) => {
   }
 });
 
-// Exportação CSV (UTF-8 com BOM, separador ';'), respeitando os mesmos filtros da listagem
-// IMPORTANTE: declarada antes de '/:id' para não ser confundida com um id.
+// Declarada antes de '/:id' para não ser confundida com um id.
 router.get('/exportar.csv', (req, res) => {
   try {
     const { whereSql, parametros, ordem } = montarFiltros(req.query);
@@ -186,7 +178,7 @@ router.put('/:id', (req, res) => {
     if (!existente) return res.status(404).json({ sucesso: false, erro: 'Achado não encontrado.' });
     if (!podeModificar(req, existente)) return negarPermissao(res, 'editar este achado');
 
-    // Controle de edição concorrente: se o cliente informou a versão que viu e ela mudou, outra pessoa editou antes
+    // Se a versão mudou desde que o cliente leu o achado, outra pessoa editou antes.
     if (dados.versao !== undefined && dados.versao !== existente.versao) {
       return res.status(409).json({
         sucesso: false,
@@ -199,8 +191,7 @@ router.put('/:id', (req, res) => {
     const orgao = db.prepare('SELECT id FROM orgaos WHERE id = ? AND excluido_em IS NULL').get(dados.orgao_id);
     if (!orgao) return res.status(400).json({ sucesso: false, erro: 'Órgão informado não existe.' });
 
-    // Sprint VI: vínculo com a auditoria (undefined = não enviado, mantém; null = desvincula). O achado só fica numa auditoria
-    // do MESMO órgão, e uma auditoria encerrada não recebe nem perde achados.
+    // undefined mantém o vínculo, null desvincula. Auditoria encerrada não recebe nem perde achados.
     const auditoriaDestino = dados.auditoria_id === undefined ? existente.auditoria_id : dados.auditoria_id;
     const mudouAuditoria = auditoriaDestino !== existente.auditoria_id;
     if (mudouAuditoria && existente.auditoria_id !== null) {
@@ -216,13 +207,13 @@ router.put('/:id', (req, res) => {
       }
     }
 
-    // Máquina de estados: transição inválida = 409; falta de justificativa = 400
+    // Transição inválida responde 409; falta de justificativa, 400.
     const motivo = regras.validarTransicao(existente.status, dados.status, {
       motivo: corpo.motivo, planosPendentes: consultas.planosPendentes(id),
     });
     const resolvidoEm = existente.status === 'Implementado' ? existente.resolvido_em : relogio.agoraSql();
 
-    // Memento: guarda um snapshot do estado atual ANTES de atualizar (permite desfazer)
+    // O snapshot é gravado antes da atualização para permitir desfazer.
     const originador = new Achado(existente);
     const historico = persistencia.carregar(db, existente.id, originador);
     db.exec('BEGIN');
@@ -256,7 +247,7 @@ router.put('/:id', (req, res) => {
   }
 });
 
-// Trilha de auditoria do achado: quem fez o quê e quando (inclui achados já excluídos)
+// Inclui achados já excluídos.
 router.get('/:id/auditoria', (req, res) => {
   try {
     const id = v.idParam(req.params.id);
@@ -270,7 +261,7 @@ router.get('/:id/auditoria', (req, res) => {
   }
 });
 
-// Histórico de edições (somente rótulo e data — o estado salvo nunca é exposto)
+// O estado salvo não é exposto, só rótulo e data.
 router.get('/:id/historico', (req, res) => {
   try {
     const id = v.idParam(req.params.id);
@@ -284,7 +275,6 @@ router.get('/:id/historico', (req, res) => {
   }
 });
 
-// Desfaz a última edição: restaura o último snapshot e grava no banco
 router.post('/:id/desfazer', (req, res) => {
   try {
     const id = v.idParam(req.params.id);
@@ -302,12 +292,11 @@ router.post('/:id/desfazer', (req, res) => {
     try {
       historico.desfazer();
       const restaurado = originador.resumo();
-      // O desfazer volta ao estado anterior sem passar pelas transições, mas não pode criar um "Implementado" inconsistente
+      // O desfazer não passa pelas transições, então confere se não recria um "Implementado" inconsistente.
       if (restaurado.status === 'Implementado' && existente.status !== 'Implementado' && consultas.planosPendentes(id) > 0) {
         throw new ErroRegra('Não é possível desfazer: o achado voltaria a Implementado com planos de ação não concluídos.');
       }
-      // O órgão do estado anterior pode ter sido removido (lógica ou fisicamente) depois da edição: não restaurar
-      // o achado dentro de um órgão que não existe mais (ele ficaria fora do ranking e do índice de conformidade)
+      // O órgão anterior pode ter sido removido; restaurar deixaria o achado fora do ranking e do índice.
       if (!db.prepare('SELECT 1 FROM orgaos WHERE id = ? AND excluido_em IS NULL').get(restaurado.orgao_id)) {
         throw new ErroRegra('Não é possível desfazer: o órgão deste estado foi removido. Edite o achado manualmente e escolha um órgão existente.');
       }
@@ -343,7 +332,7 @@ router.delete('/:id', (req, res) => {
     const existente = db.prepare('SELECT * FROM achados WHERE id = ? AND excluido_em IS NULL').get(id);
     if (!existente) return res.status(404).json({ sucesso: false, erro: 'Achado não encontrado.' });
     if (!podeModificar(req, existente)) return negarPermissao(res, 'excluir este achado');
-    // Exclusão lógica: o registro é preservado, apenas marcado como excluído
+    // Exclusão lógica: o registro é preservado.
     db.prepare("UPDATE achados SET excluido_em = datetime('now') WHERE id = ?").run(id);
     auditoria.registrar({ usuarioId: req.usuario.id, acao: 'excluir', entidadeId: existente.id, antes: auditoria.estadoAchado(existente), depois: { excluido: true } });
     semelhantes.removerEmbedding(existente.id);
