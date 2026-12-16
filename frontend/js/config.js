@@ -1,4 +1,5 @@
-const API_URL = 'http://localhost:3000/api';
+// A imagem nginx define SAAC_API_URL como /api; no modo local vale o endereço do backend.
+const API_URL = globalThis.SAAC_API_URL || 'http://localhost:3000/api';
 
 function obterToken() {
   const token = localStorage.getItem('saac_token');
