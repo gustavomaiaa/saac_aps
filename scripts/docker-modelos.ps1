@@ -25,6 +25,11 @@ foreach ($modelo in @((Get-ValorEnv 'OLLAMA_MODEL' 'llama3.1:8b'), 'nomic-embed-
     Write-Host ("$modelo pronto em {0:N0} s" -f ((Get-Date) - $inicio).TotalSeconds)
 }
 
+# Achados cadastrados antes de o modelo existir (o seed, por exemplo) ainda não têm embedding.
+Write-Host ''
+docker compose @envs exec -T backend node embeddings.js
+if ($LASTEXITCODE -ne 0) { Write-Host 'Aviso: não foi possível gerar os embeddings dos achados existentes.' -ForegroundColor Yellow }
+
 $url = Get-UrlSaac
 $corpo = @{ email = $Email; senha = $Senha } | ConvertTo-Json
 try {
