@@ -206,7 +206,7 @@ funcionando e a IA informa "IA local indisponível. Verifique se o Ollama está 
 Arquitetura completa (diagramas, segurança, limitações e métricas reais): [docs/ia/ARQUITETURA_IA.md](docs/ia/ARQUITETURA_IA.md).
 Metas e critérios da sprint: [docs/SPRINT_VI.md](docs/SPRINT_VI.md).
 
-**Trava de IA 100% local.** `OLLAMA_URL` só pode apontar para `localhost`, `127.0.0.1` ou `host.docker.internal`. Qualquer outro host
+**Trava de IA 100% local.** `OLLAMA_URL` só pode apontar para `localhost`, `127.0.0.1` ou `host.docker.internal` (e, somente dentro do container do backend, para o serviço `ollama` do compose). Qualquer outro host
 (inclusive um nome parecido, como `localhost.evil.com`, ou credenciais na URL) faz o servidor **recusar a inicialização** com mensagem clara, e a mesma
 checagem é repetida em cada chamada; redirecionamentos HTTP são recusados. Coberto por `tests/ia-local.test.js`.
 
@@ -274,7 +274,7 @@ Os testes automatizados **nunca** usam o Ollama real: usam `tests/fake-ollama.js
 ## 7. Como rodar
 
 Requisitos: **Node.js 22.5+** (módulo `node:sqlite`; a partir do **22.13** a busca de achados ignora acentos, veja a seção 13) e, para a IA, o **Ollama**. O CI valida o projeto no **Node 22**
-(`npm ci` + `npm test`, 340 testes), e o desenvolvimento local foi feito no Node 24.
+(`npm ci` + `npm test`, 347 testes, e um teste de fumaça do docker compose), e o desenvolvimento local foi feito no Node 24.
 
 ### 7.1 Ollama (IA local)
 
@@ -320,27 +320,33 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"   # col
 # CODIGO_CONVITE=<código que você vai informar a quem for criar conta>
 ```
 
-### 7.3 Com Docker
+### 7.3 Rodar com Docker
 
-O Ollama **roda no host**, não em container; o backend o acessa por `OLLAMA_URL=http://host.docker.internal:11434` (já definido no compose).
+Só precisa do [Docker Desktop](https://www.docker.com/products/docker-desktop/) aberto. No PowerShell, na pasta do projeto:
 
-O `docker-compose.yml` **exige** `JWT_SECRET` e `CODIGO_CONVITE` (não há valores padrão: sem eles o `docker compose up` aborta com uma mensagem).
-Crie um arquivo `.env` **ao lado do `docker-compose.yml`** (ele não vai para o git):
-
-```bash
-# .env (raiz do projeto)
-JWT_SECRET=<saída de: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))">
-CODIGO_CONVITE=<código de convite para novos usuários>
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\docker-up.ps1 -CriarEnv   # cria o .env (na 1ª vez) e sobe tudo
+docker compose exec backend node seed.js                                   # dados de exemplo
+# abra http://localhost:8080  ->  admin@saac.demo / admin123
+powershell -ExecutionPolicy Bypass -File scripts\docker-down.ps1           # para; o banco fica no volume
 ```
 
-```bash
-docker compose up --build -d              # backend :3000 e frontend :8080
-docker compose exec backend node seed.js  # (opcional) dados de demonstração
-# abra http://localhost:8080/login.html
-docker compose down                       # use "down -v" para apagar também o banco (volume saac-dados)
-```
+Sem os scripts (Windows, Linux ou macOS): copie `.env.docker.example` para `.env`, preencha `JWT_SECRET` e `CODIGO_CONVITE`
+e rode `docker compose up -d --build --wait`. Sem essas duas variáveis o compose não sobe e diz qual falta.
 
-### 7.4 Variáveis de ambiente (`backend/.env`)
+A IA tem dois modos:
+
+- **Ollama no computador (recomendado, mais leve):** instale o Ollama e os modelos da seção 7.1. O backend o acessa por `host.docker.internal`, sem configurar nada.
+- **Ollama em container (alternativa):** `docker-up.ps1 -IA` e depois `docker-modelos.ps1`, ou
+  `docker compose --env-file .env --env-file docker/ia.env up -d --build --wait`.
+
+> **Aviso de memória (modo em container).** No Windows, o WSL2 limita a memória do Docker Desktop. O modelo de 8B em container
+> pede cerca de 10 a 12 GB: crie `%UserProfile%\.wslconfig` com `[wsl2]` e, na linha seguinte, `memory=12GB`, depois rode `wsl --shutdown`
+> e abra o Docker Desktop de novo. Sem essa memória, use o Ollama do computador.
+
+Passo a passo, diagrama, variáveis, modo demonstração, backup e solução de problemas: **[docs/DOCKER.md](docs/DOCKER.md)**.
+
+### 7.4 Variáveis de ambiente (`backend/.env`, modo local)
 
 | Variável | Padrão | Descrição |
 |----------|--------|-----------|
@@ -364,6 +370,7 @@ docker compose down                       # use "down -v" para apagar também o 
 | `SEMELHANTES_LIMIAR` | `0.80` | Similaridade mínima para listar um achado parecido |
 | `SEMELHANTES_LIMIAR_DUPLICIDADE` | `0.90` | Similaridade a partir da qual aparece o alerta de possível duplicidade |
 | `SAAC_DB_PATH` | `backend/saac.db` | Arquivo do banco (usado pelos testes e pelo Docker) |
+| `TRUST_PROXY` | — | Número de proxies reversos à frente da API, para os limites por IP usarem o IP do cliente (o compose define `1`) |
 
 ## 8. Usuários de teste
 
@@ -385,7 +392,7 @@ Todas as rotas, exceto cadastro/login/health, exigem `Authorization: Bearer <tok
 
 | Método | Rota | Descrição |
 |--------|------|-----------|
-| GET | `/api/health` | Verificação de saúde |
+| GET | `/api/health` | Verificação de saúde: versão e estado do banco (`503` se o banco não responde) |
 | POST | `/api/auth/cadastro` | Cadastro **com `codigo_convite`** (1º usuário = `admin`, demais = `auditor`) |
 | POST | `/api/auth/login` | Login (`429` após 5 falhas em 15 min por IP) |
 | GET | `/api/auth/verify` | Valida o token e devolve o usuário |
@@ -430,11 +437,12 @@ Erros da IA: `503` (Ollama fora do ar/modelo ausente), `504` (tempo esgotado), `
 
 ```
 saac_aps/
-├── README.md, PROGRESSO.md, docker-compose.yml
-├── .github/workflows/ci.yml      # npm ci + npm test no Node 22
-├── docs/                         # MODELO_RELACIONAL, SPRINT_V/VI, VIDEO_SPRINT_V/VI, ENTREGA_SPRINT_V/VI, ROTEIRO_DEMO, prints
+├── README.md, PROGRESSO.md, docker-compose.yml, .env.docker.example
+├── docker/                       # env-files dos modos ia e demonstração, configuração do nginx
+├── .github/workflows/ci.yml      # npm ci + npm test no Node 22, e o teste de fumaça do Docker
+├── docs/                         # DOCKER, MODELO_RELACIONAL, SPRINT_V/VI, VIDEO_SPRINT_V/VI, ENTREGA_SPRINT_V/VI, ROTEIRO_DEMO, prints
 │   └── ia/                       # ARQUITETURA_IA, CRITERIOS_SEVERIDADE, dataset_severidade.json, AVALIACAO.md, avaliacao.json
-├── scripts/                      # verificação do fluxo no navegador
+├── scripts/                      # verificação do fluxo no navegador, scripts e teste de fumaça do Docker
 ├── backend/
 │   ├── server.js                 # app Express (helmet, CORS, tratador global de erros); só escuta a porta se executado direto
 │   ├── config.js                 # recusa iniciar sem JWT_SECRET forte
@@ -579,7 +587,7 @@ O resultado da auditoria final (bugs corrigidos e o que ficou como limitação) 
 - A busca de achados ignora maiúsculas e acentos ("licitacao" acha "Licitação") a partir do Node 22.13; nas versões 22.5 a 22.12 ela volta a diferenciar acentos.
 - A IA (modelo 3B) **pode errar e pode ser influenciada por instruções escondidas no texto do achado** (*prompt injection*): a delimitação do texto e os filtros reduzem o risco, mas a severidade sugerida ainda pode ser manipulada — por isso é só uma sugestão que o auditor confirma. Sempre revisar. A validação da análise de padrões é lexical (números, citações, vocabulário), não semântica; o modelo tende a repetir os fatos quase literalmente.
 - A similaridade por embeddings tem "ruído de fundo": com o limiar padrão (0,80) ainda podem aparecer achados só vagamente relacionados; ajuste `SEMELHANTES_LIMIAR`. A busca compara com todos os vetores em JavaScript (adequado para até alguns milhares de achados).
-- Os limites de taxa ficam **em memória**: reiniciam com o servidor e não são compartilhados entre instâncias; atrás de um proxy reverso é preciso configurar `trust proxy` (senão todos os usuários aparecem com o IP do proxy).
+- Os limites de taxa ficam **em memória**: reiniciam com o servidor e não são compartilhados entre instâncias; atrás de um proxy reverso é preciso definir `TRUST_PROXY` (senão todos os usuários aparecem com o IP do proxy).
 - O token JWT fica no `localStorage` e não há *refresh token* nem revogação no "Sair": a sessão expira em 2 h.
 - O cadastro por convite é um código único compartilhado; não há aprovação individual nem gestão de usuários pela interface. Qualquer usuário autenticado **lê** todos os achados e a auditoria.
 - Dois perfis apenas (admin/auditor). A auditoria cobre achados, planos de ação e órgãos (não usuários).
@@ -589,5 +597,5 @@ O resultado da auditoria final (bugs corrigidos e o que ficou como limitação) 
 - A trava de conflito de edição depende de o cliente enviar `versao` (o frontend envia); a API aceita `PUT` sem ela. O *desfazer* não tem *refazer*, e achados excluídos não podem ser restaurados.
 - Os testes de interface (`scripts/verificacao-sprint5.js`, Playwright/Chromium) são executados manualmente e não fazem parte do CI. O relatório depende de a análise de padrões ter sido gerada na mesma sessão do navegador.
 - SQLite em arquivo único (uma instância); `node:sqlite` ainda é marcado como experimental pelo Node. Não há HTTPS embutido (use um proxy reverso em produção).
-- O frontend estático não define cabeçalhos de segurança (CSP/X-Frame-Options); configure-os no servidor web que o publicar.
+- Os cabeçalhos de segurança do frontend (CSP, X-Frame-Options) são definidos pelo nginx da imagem Docker, com `'unsafe-inline'` por causa dos `onclick` e `style` nas telas; no modo local (`python -m http.server`) não há esses cabeçalhos.
 - Abrir os HTML direto do disco (`file://`) não funciona por causa do CORS restrito: sirva a pasta `frontend/`.
